@@ -13,6 +13,36 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Refined BluePlay standard images — 2026-12-03
+
+- Chromium loaded all eleven revised sprites at their existing native sizes
+  in the Images dialog (GUI-69). The publication media policy and BlueJ export
+  checks passed. User acceptance is pending.
+- The updated `energy.png` also loaded in Chromium at 26 × 26 pixels. The
+  publication media policy and BlueJ export checks passed again.
+- Chromium displayed the new `flower.png` standard image at 64 × 64 pixels.
+  The publication media policy and BlueJ export checks passed.
+- Chromium displayed both mushroom standard images at 64 × 64 pixels.
+  The publication media policy and BlueJ export checks passed.
+- Chromium displayed `firefly.png` and `spark.png` at 64 × 64 pixels.
+  The publication media policy and BlueJ export checks passed.
+
+### BluePlay dog sprites — 2026-12-03
+
+- After removal of `dog_angry.png`, Chromium confirmed that `dog.png` still
+  appears and the variant is absent from the Images dialog (GUI-69). The
+  publication media policy and BlueJ export checks passed.
+- Chromium displayed both `dog.png` and `dog_angry.png` at their decoded
+  64 × 64 size in the BluePlay Images dialog (GUI-69). The BluePlay runtime
+  smoke and publication media policy checks passed. User acceptance is pending.
+- After the stronger snarl and horizontal flip, Chromium confirmed that the
+  Images dialog loaded the revised PNG. The publication media policy check passed again.
+- Chromium confirmed that the Images dialog loaded the final sprite with a
+  short, fuller upright tail and raised hackles. The publication media policy
+  check passed. All 30 standard images have a repository source image or a 1024-pixel
+  redraw. The redraws were visually checked together and verified for
+  transparency and complete coverage.
+
 ### Local macOS launch — 2026-11-25
 
 - The initial local build crashed at startup because the updater plugin had

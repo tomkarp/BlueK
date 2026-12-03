@@ -55,7 +55,8 @@ final BlueJ version and is maintained here. `npm run test:bluej-export` checks
 the export; `node scripts/check-bluej-export-kotlinc.mjs` additionally compiles
 every exported example with `kotlinc` (optional, needs the Kotlin compiler).
 `assets/standard-images-originals/` keeps the high-resolution source graphics
-of 14 standard images under the same names; no build step reads them.
+and redraws for all standard images under the same names. The build only reads
+the ready-to-ship PNGs from `assets/standard-images/`.
 
 `predev` builds the player template if missing or older than the interpreter,
 and the offline ZIP only if missing. An existing offline ZIP may therefore
