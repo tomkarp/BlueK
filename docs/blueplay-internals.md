@@ -98,14 +98,17 @@ owned there. The IDE owns focus, pressed keys and render timing. Draw at most
 once per requestAnimationFrame; unloaded images get deterministic hittable
 placeholders.
 
-Showing or explicitly activating the world raises it above editors and focuses
-its canvas. A new debugger pause temporarily lowers the world below the source
-editor. Status-only snapshots, automatic getter inspection and steps without a
-drawing change preserve that ordering. The first changed drawing (or explicit
+Showing the world raises it and focuses its canvas. The world participates in
+IDE window activation alongside the editor, terminal and inspector. A pointer
+press raises the world without taking keyboard focus from its controls. A new
+debugger pause temporarily lowers the world below the source editor. Status-only
+snapshots, automatic getter inspection and steps without a drawing change
+preserve that ordering. The first changed drawing (or explicit
 World.show) restores the world and keyboard focus. Compare raw frame drawing
 content only while the world has yielded to debugger source; ordinary game
 frames incur no extra content comparison. Cancel pending focus requests at a
-new pause or when the world closes.
+new pause or when the world closes. Program output opens the terminal behind
+an active world. Input requests still bring the terminal forward.
 
 While a world is running, plain game keys addressed to a background source
 editor are captured before CodeMirror/Vim can consume them, and canvas focus

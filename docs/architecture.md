@@ -410,11 +410,12 @@ Getter errors appear in normal value cells with tooltip/full-message action.
 Property edits use typed runtime `set`; displayed object/collection text is not
 valid editable Kotlin and begins with an empty input. Empty Enter cancels;
 clicking a bench object inserts its snapshot name. Simulation inspection uses
-the last completed tick. Shared window activation orders editors, inspectors
-and terminal; context menus sit above them, modal action dialogs above menus.
-BluePlay normally sits above editors. A new debugger pause asks
-`BluePlayWorkspace` to yield to the source editor; its next changed drawing or
-explicit activation restores the world and canvas keyboard focus.
+the last completed tick. Shared window activation orders editors, inspectors,
+the terminal and the BluePlay world. Clicking an exposed part of a window raises
+it. Context menus sit above these windows, and modal action dialogs sit above
+menus. A new debugger pause asks `BluePlayWorkspace` to yield to the source editor.
+The next changed drawing or explicit `World.show()` raises the world and focuses
+its canvas.
 
 ## Codepad and main
 

@@ -38,7 +38,7 @@ interface BluePlayWorkspaceHost {
   project: () => Readonly<
     Pick<ProjectWorkspace, "library" | "runtimeResources">
   >;
-  ui: () => Pick<WorkspaceUi, "error" | "status" | "viewportWidth">;
+  ui: () => Pick<WorkspaceUi, "error" | "status" | "viewportWidth" | "activeWindow">;
 }
 
 export class BluePlayWorkspace {
@@ -212,7 +212,6 @@ export class BluePlayWorkspace {
       await this.host.session().runMain();
   };
   beginStageDrag = (event: PointerEvent) => {
-    this.activateWorld();
     if (!this.stageMaximized)
       beginWindowDrag(
         event,
@@ -247,12 +246,16 @@ export class BluePlayWorkspace {
     this.debugShowCount = frame.showCount;
     this.debugEditorInFront = true;
   };
-  activateWorld = () => {
+  raiseWorld = () => {
+    this.host.ui().activeWindow = "world";
     this.debugEditorInFront = false;
     this.debugDrawingAtPause = null;
+  };
+  activateWorld = () => {
+    this.raiseWorld();
     const request = ++this.focusRequest;
     void tick().then(() => {
-      if (request === this.focusRequest && this.stageWindowOpen && !this.debugEditorInFront)
+      if (request === this.focusRequest && this.stageWindowOpen && this.host.ui().activeWindow === "world")
         this.stageCanvas?.focus({ preventScroll: true });
     });
   };
@@ -323,6 +326,7 @@ export class BluePlayWorkspace {
   /** Closes the world window; while it runs, it must stay open to be paused. */
   closeWorld = () => {
     if (this.stageRunning) return;
+    if (this.host.ui().activeWindow === "world") this.host.ui().activeWindow = null;
     this.stageWindowOpen = false;
     this.stageWindowDismissed = true;
     this.stageMaximized = false;
@@ -335,6 +339,7 @@ export class BluePlayWorkspace {
     this.stageAudio.stopAll();
     this.stage = null;
     this.shownCount = 0;
+    if (this.host.ui().activeWindow === "world") this.host.ui().activeWindow = null;
     this.stageWindowOpen = false;
     this.stageWindowDismissed = false;
   };

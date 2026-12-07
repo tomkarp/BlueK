@@ -9,7 +9,8 @@
   interface Props {
     stage: StageFrame | null;
     stageWindowOpen: boolean;
-    debugEditorInFront: boolean;
+    active: boolean;
+    raiseWorld: () => void;
     stageMaximized: boolean;
     stageCanvas: HTMLCanvasElement | null;
     speed: number;
@@ -28,7 +29,8 @@
   let {
     stage,
     stageWindowOpen,
-    debugEditorInFront,
+    active,
+    raiseWorld,
     stageMaximized = $bindable(),
     stageCanvas = $bindable(),
     speed = $bindable(),
@@ -54,10 +56,12 @@
 {#if stage && stageWindowOpen}
   <div
     class:maximized={stageMaximized}
-    class:debug-editor-in-front={debugEditorInFront}
+    class:window-active={active}
     class:stage-compact={(stage.width || 1) * (stage.cellSize || 1) < 560}
     class="stage-window"
     role="dialog"
+    tabindex="-1"
+    onpointerdown={raiseWorld}
     aria-label={t("ui.blueplay.bluePlayWorld")}
     data-library={libraryId}
     data-phase={phase}

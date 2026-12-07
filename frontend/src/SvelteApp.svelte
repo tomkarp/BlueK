@@ -550,7 +550,8 @@
   <BluePlayWindow
     stage={play.stage}
     stageWindowOpen={play.stageWindowOpen}
-    debugEditorInFront={play.debugEditorInFront}
+    active={ui.activeWindow === "world" && !play.debugEditorInFront}
+    raiseWorld={play.raiseWorld}
     bind:stageMaximized={play.stageMaximized}
     bind:stageCanvas={play.stageCanvas}
     bind:speed={play.speed}

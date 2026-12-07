@@ -380,15 +380,50 @@ test('GUI-81 codepad evaluation does not reopen a closed BluePlay world', async 
   await expect(page.getByRole('dialog', { name: 'BluePlay – World' })).toBeVisible();
 });
 
-test('GUI-73 the terminal split resize handle stays behind the BluePlay world window', async ({ page }) => {
-  await loadBluePlay(page);
+test('GUI-73 the terminal split resize handle stays behind the active BluePlay world', async ({ page }) => {
+  const stage = await loadBluePlay(page);
   await page.getByLabel('Show terminal', { exact: true }).click();
   await page.getByLabel('Split terminal to the right').click();
-  // The handle lives in the terminal's stacking layer (GUI-99), which is below the world window.
+  await stage.locator('.game-stage').click();
   await expect(page.locator('.terminal-modal .terminal-split-divider')).toHaveCount(1);
   const terminalZ = await page.locator('.terminal-modal').evaluate((el) => getComputedStyle(el).zIndex);
-  const stageZ = await page.locator('.stage-window').evaluate((el) => getComputedStyle(el).zIndex);
+  const stageZ = await stage.evaluate((el) => getComputedStyle(el).zIndex);
   expect(Number(terminalZ)).toBeLessThan(Number(stageZ));
+});
+
+test('GUI-168 clicking an overlapping terminal or BluePlay world brings that window forward', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 900 });
+  const stage = await loadBluePlay(page);
+  const canvas = stage.locator('canvas');
+  await page.getByLabel('Show terminal', { exact: true }).click();
+  await page.getByLabel('Split terminal to the right').click();
+  const terminal = page.locator('.terminal-window.split');
+  const worldBox = (await canvas.boundingBox())!;
+  const terminalBox = (await terminal.boundingBox())!;
+  const overlapX = (terminalBox.x + worldBox.x + worldBox.width) / 2;
+  const overlapY = worldBox.y + 20;
+  expect(worldBox.x).toBeLessThan(terminalBox.x);
+  expect(worldBox.x + worldBox.width).toBeGreaterThan(terminalBox.x);
+  const frontWindow = () => page.evaluate(({ x, y }) => {
+    const hit = document.elementFromPoint(x, y);
+    if (hit?.closest('.stage-window')) return 'world';
+    if (hit?.closest('.terminal-window')) return 'terminal';
+    return null;
+  }, { x: overlapX, y: overlapY });
+
+  await canvas.click({ position: { x: 20, y: 20 } });
+  await expect.poll(frontWindow).toBe('world');
+  await page.mouse.click(terminalBox.x + terminalBox.width - 30, overlapY);
+  await expect.poll(frontWindow).toBe('terminal');
+  await canvas.click({ position: { x: 20, y: 20 } });
+  await expect.poll(frontWindow).toBe('world');
+  await expect(canvas).toBeFocused();
+
+  const input = page.getByLabel('Codepad input');
+  await input.fill('println("World output")');
+  await input.press('Enter');
+  await expect(terminal.locator('.terminal-output pre')).toContainText('World output');
+  await expect.poll(frontWindow).toBe('world');
 });
 
 test('GUI-82 inherited BluePlay methods are visible without scrolling the context menu', async ({ page }) => {

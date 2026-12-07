@@ -497,7 +497,8 @@ below. No universal performance guarantee is implied.
 | GUI-70 | Generated standard-image masks match decoded pixels | Recorded browser pass |
 | GUI-71 | Dark-mode presentation across editors/windows/dialogs | Recorded browser pass |
 | GUI-72 | Toolbar adapts to its available width | Recorded browser pass |
-| GUI-73 | Terminal splitter below BluePlay window | Recorded browser pass |
+| GUI-73 | Terminal splitter below the active BluePlay window | Passed in Chromium and WebKit, 2026-12-07 |
+| GUI-168 | Clicking the exposed part of an overlapping terminal or BluePlay world raises that window. Program output leaves an active world in front. | Passed in Chromium and WebKit, 2026-12-07. User visual acceptance pending. |
 | GUI-74 | Inheritance mode prompts for subclass then superclass | Recorded browser pass |
 | GUI-74 | Settings General/Editor/Terminal groups and English/German language choice | Chromium browser pass, 2026-10-12; `npm run typecheck` passed |
 | GUI-75 | Diagram drag snaps to a 20 px grid | Recorded browser pass |
@@ -858,6 +859,20 @@ checks passed; typecheck reported zero errors/warnings. Both language manuals
 were updated; the rebuilt offline language/manual browser case passed (1/1).
 Built-in-browser German light/dark screenshots confirmed the
 aligned arrows and pencil placement, custom object text and scalar navigation.
+
+### BluePlay window activation (feedback #47) — 2026-12-07
+
+GUI-168 passed in Chromium and WebKit using pointer clicks and browser hit
+testing at a point shared by the world and terminal. Program output leaves an
+active world in front. GUI-73, GUI-153 and DBG-14/15 also passed in both engines.
+DBG-16 and DBG-19 passed in both engines after the tests activated the world
+before using covered controls. DBG-20 passed a serial rerun in both engines
+after a getter display timeout during concurrent testing. The frontend build,
+typecheck and stage smoke passed. Firefox could not start its Playwright
+profile. The workspace smoke could not resolve `virtual:bluek-project-templates`.
+The broader Chromium run passed 51/55. GUI-151 passed its focused rerun in both
+engines, as did DBG-16 and DBG-20. GUI-76 still looked for the removed Space
+Invaders template in New Project.
 
 ### BluePlay debugger window ordering — 2026-10-21
 

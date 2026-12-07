@@ -473,6 +473,7 @@ test('DBG-16 a click received while paused is delivered once after Continue', as
   await expect(debuggerWindow).toHaveCount(0);
   await page.waitForTimeout(250);
   await expect(debuggerWindow).toHaveCount(0);
+  await stage.getByText('BluePlay – World', { exact: true }).click();
   await stage.getByRole('button', { name: 'Pause BluePlay world', exact: true }).click();
 
   const output = await page.locator('.terminal-output pre').textContent();
@@ -819,6 +820,7 @@ test('DBG-19 finishing a debugged tick resumes Run while Act once stays paused',
 
   await breakpoint.click();
   await expect(breakpoint.locator('.cm-breakpoint-marker')).toHaveCount(1);
+  await stage.getByText('BluePlay – World', { exact: true }).click();
   await stage.getByRole('button', { name: 'Act once', exact: true }).click();
   await expect(debug).toContainText('Next: TestWorld.kt, line 4');
   await breakpoint.click();

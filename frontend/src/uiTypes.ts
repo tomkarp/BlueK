@@ -18,7 +18,7 @@ export type HistoryEntry = {
 };
 export type WindowPosition = { left: number; top: number };
 export type WindowSize = { width: number; height: number };
-export type ActiveWindow = "terminal" | "editor" | "inspector" | null;
+export type ActiveWindow = "terminal" | "editor" | "inspector" | "world" | null;
 export type EditorWindowState = {
   id: string;
   fileId: string;

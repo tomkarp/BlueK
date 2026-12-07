@@ -108,7 +108,9 @@ export class TerminalWorkspace {
    * frame, with the same result as appending every chunk.
    */
   appendOutput = (output: string) => {
-    this.focusTerminalWindow();
+    // Keep an active world and its simulation controls in reach while it prints.
+    if (this.host.ui().activeWindow === "world") this.terminalOpen = true;
+    else this.focusTerminalWindow();
     this.pendingOutput = combineTerminalOutput(this.pendingOutput, output);
     this.outputFrame ||= requestAnimationFrame(this.flushOutput);
   };
