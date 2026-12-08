@@ -9,6 +9,10 @@ import { rolldown } from 'rolldown';
 // call, against the permissions shipped by BlueK. No native window is mocked
 // as successfully closed unless that SDK call is authorized.
 const capability = JSON.parse(await readFile('src-tauri/capabilities/default.json', 'utf8'));
+const config = JSON.parse(await readFile('src-tauri/tauri.conf.json', 'utf8'));
+assert.equal(config.app.windows[0].zoomHotkeysEnabled, true);
+assert(capability.permissions.includes('core:webview:allow-set-webview-zoom'),
+  'Tauri zoom shortcuts need permission to change the webview zoom on macOS');
 const callbacks = new Map(), listeners = [], calls = [];
 let next = 0;
 globalThis.window = {
@@ -58,6 +62,8 @@ assert.deepEqual(received, ['mine.bluek']);
 for (const template of ['empty', 'empty-blueplay', 'blueplay']) {
   await desktop.openNewProjectWindow(template);
   const create = calls.findLast(call => call.command === 'plugin:webview|create_webview_window');
+  assert.equal(create.args.options.zoomHotkeysEnabled, true,
+    'New project windows must support the same zoom shortcuts as the main window');
   assert.equal(new URL(create.args.options.url, 'http://bluek.local/').searchParams.get('bluekNewProject'), template,
     'The chosen template is transferred to the new window');
 }

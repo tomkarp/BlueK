@@ -25,6 +25,12 @@ unsigned unless a Developer ID identity and Apple notarization credentials are
 configured. The Windows target is prepared with `npm run desktop:windows` and
 the `desktop-build.yml` workflow; it must be built on a Windows runner.
 
+## Zoom
+
+Use **Cmd + Plus** and **Cmd + Minus** on macOS or **Ctrl + Plus** and
+**Ctrl + Minus** on Windows to zoom the entire IDE in the current window.
+**Cmd + 0** or **Ctrl + 0** resets that window to 100%.
+
 ## Project files
 
 New project downloads use `.bluek`; their contents remain JSON. The importer

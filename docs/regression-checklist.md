@@ -13,6 +13,14 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Desktop zoom — 2026-12-08
+
+- GUI-169: Cmd/Ctrl plus and minus zoom the current IDE window. Cmd/Ctrl + 0
+  resets it to 100%. The desktop lifecycle helper passed for the startup and
+  new-window options and the required webview permission. Typecheck passed.
+  The native macOS dev build launched and Thomas confirmed the shortcuts.
+  Native Windows keyboard verification is pending.
+
 ### Standard image filenames — 2026-12-08
 
 - Before the rename, Chromium and WebKit found three clipped labels:

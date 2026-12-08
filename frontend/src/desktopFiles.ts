@@ -66,6 +66,7 @@ function openDesktopWindow(query: URLSearchParams): Promise<void> {
     height: 820,
     minWidth: 900,
     minHeight: 600,
+    zoomHotkeysEnabled: true,
   });
   return new Promise((resolve, reject) => {
     window.once("tauri://created", () => resolve());
