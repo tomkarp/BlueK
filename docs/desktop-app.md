@@ -109,10 +109,11 @@ The certificate identity can be checked locally with
 `security find-identity -v -p codesigning`. Never commit the `.p12`, its
 password, or the app-specific password. The tag-triggered release workflow
 requires all six secrets, checks that tag `bluek-v<version>` matches
-`src-tauri/tauri.conf.json`, and builds only `aarch64-apple-darwin`. It first
-builds unsigned Windows x64 EXE and MSI installers, then builds the signed and
-notarized macOS DMG. Once both jobs succeed, it publishes a public GitHub
-release whose assets are downloadable without a GitHub account. The workflow
+`src-tauri/tauri.conf.json`. It builds the unsigned Windows x64 EXE and MSI
+installers in parallel with the signed and notarized Apple Silicon macOS DMG.
+Once both jobs succeed, a separate Linux job publishes the public GitHub
+release and updates the in-app feed. The release assets are downloadable
+without a GitHub account. The workflow
 does not rebuild or publish an existing tag when its configuration changes;
 use a new version and tag for each release. Windows installers use Tauri's
 configured WebView2 bootstrapper mode; first installation may need internet

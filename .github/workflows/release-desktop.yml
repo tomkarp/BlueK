@@ -6,7 +6,7 @@ on:
       - "bluek-v*"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows:
@@ -58,9 +58,8 @@ jobs:
             src-tauri/target/release/bundle/msi/BlueK_*_Windows_x64.msi.sig
           if-no-files-found: error
 
-  release:
-    name: Build macOS (Apple Silicon) app and publish release
-    needs: windows
+  macos:
+    name: Build macOS (Apple Silicon) installer
     runs-on: macos-latest
     env:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -72,7 +71,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Verify release tag and signing credentials
-        id: release-metadata
         shell: bash
         run: |
           version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
@@ -87,7 +85,6 @@ jobs:
               exit 1
             fi
           done
-          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
@@ -130,21 +127,49 @@ jobs:
           xcrun stapler staple "$dmg"
           xcrun stapler validate "$dmg"
           mv "$dmg" "$dmg_dir/BlueK_${version}_macOS_AppleSilicon.dmg"
+      - name: Collect macOS release assets
+        run: |
+          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle
+          mkdir -p release/macos
+          cp "$bundle/dmg/BlueK_${version}_macOS_AppleSilicon.dmg" release/macos/
+          cp "$bundle/macos/BlueK.app.tar.gz" "release/macos/BlueK_${version}_macOS_AppleSilicon.app.tar.gz"
+          cp "$bundle/macos/BlueK.app.tar.gz.sig" "release/macos/BlueK_${version}_macOS_AppleSilicon.app.tar.gz.sig"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlueK-macOS-AppleSilicon
+          path: release/macos/
+          if-no-files-found: error
+
+  release:
+    name: Publish desktop release
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: BlueK-macOS-AppleSilicon
+          path: release/macos
       - uses: actions/download-artifact@v4
         with:
           name: BlueK-Windows-x64
           path: release/windows
       - name: Generate desktop update manifest
         id: update-assets
-        env:
-          VERSION: ${{ steps.release-metadata.outputs.version }}
         run: |
-          bundle=src-tauri/target/aarch64-apple-darwin/release/bundle/macos
-          archive="release/BlueK_${VERSION}_macOS_AppleSilicon.app.tar.gz"
-          cp "$bundle/BlueK.app.tar.gz" "$archive"
-          cp "$bundle/BlueK.app.tar.gz.sig" "$archive.sig"
+          version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          archive="release/macos/BlueK_${version}_macOS_AppleSilicon.app.tar.gz"
           node scripts/build-desktop-update-manifest.mjs "$archive" release/windows release/latest.json
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$version"
+            echo "archive=$archive"
+          } >> "$GITHUB_OUTPUT"
       - name: Upload macOS update archive to the separate feed
         env:
           GH_TOKEN: ${{ github.token }}
@@ -158,14 +183,14 @@ jobs:
           gh release upload bluek-desktop-updates "$ARCHIVE" --clobber
       - uses: softprops/action-gh-release@v2
         with:
-          name: BlueK ${{ steps.release-metadata.outputs.version }}
+          name: BlueK ${{ steps.update-assets.outputs.version }}
           body: |
             Desktop installers:
 
             - macOS (Apple silicon, macOS 12 or later): signed and notarized DMG.
             - Windows (x64): unsigned EXE and MSI installers; SmartScreen may show a warning.
           files: |
-            src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/BlueK_*_macOS_AppleSilicon.dmg
+            release/macos/BlueK_*_macOS_AppleSilicon.dmg
             release/windows/**/*.exe
             release/windows/**/*.msi
           fail_on_unmatched_files: true
