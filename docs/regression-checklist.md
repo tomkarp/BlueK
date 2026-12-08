@@ -13,6 +13,18 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Standard image filenames — 2026-12-08
+
+- Before the rename, Chromium and WebKit found three clipped labels:
+  `backpacker_female.png`, `backpacker_male.png`, and `mushroom_poisonous.png`.
+  After the rename to `hiker_female.png`, `hiker_male.png`, and `toadstool.png`,
+  both browsers confirmed that all 34 labels fit their tiles (GUI-69).
+- The subsequent rename from `toadstool.png` to `mushroom_toxic.png` clipped
+  the new label in both browsers. After widening the label area on standard
+  image tiles, all 34 labels fit again in Chromium and WebKit (GUI-69).
+- Firefox could not start with its temporary profile. BlueJ export and
+  publication media policy checks passed. User acceptance is pending.
+
 ### Refined BluePlay standard images — 2026-12-03
 
 - Chromium loaded all eleven revised sprites at their existing native sizes

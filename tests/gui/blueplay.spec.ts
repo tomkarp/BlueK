@@ -773,6 +773,20 @@ test('GUI-69 standard graphics are available everywhere and a missing name is re
   await expect(entries.last()).toContainText("images/");
 });
 
+test('GUI-69 standard image filenames fit their tiles', async ({ page }) => {
+  await loadBluePlay(page);
+  await page.getByRole('button', { name: 'Images', exact: true }).click();
+  const labels = page.getByRole('dialog', { name: 'Images' }).locator('.standard-image-list .standard-image-tile > span');
+  await expect(labels).toHaveCount(STANDARD_IMAGES.length);
+  for (const name of ['hiker_female.png', 'hiker_male.png', 'mushroom_toxic.png']) {
+    await expect(labels.filter({ hasText: name })).toBeVisible();
+  }
+  const clipped = await labels.evaluateAll((elements) => elements
+    .filter((element) => element.scrollWidth > element.clientWidth)
+    .map((element) => element.textContent));
+  expect(clipped).toEqual([]);
+});
+
 // The pixel masks of the standard graphics are generated at build time; a
 // mismatch would make pixel-perfect clicks and isTouching wrong for them.
 test('GUI-70 generated masks of the standard graphics match the browser', async ({ page }) => {
