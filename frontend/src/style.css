@@ -1141,7 +1141,8 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .toolbar-dialog{max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto}
 .toolbar-dialog .share-link-option{white-space:normal}
 .save-export-dialog{flex-direction:column;width:min(760px,100vw - 32px);min-width:0;height:auto;max-height:calc(100dvh - 32px);display:flex;overflow:hidden}
-.save-export-dialog.diagram-export-dialog{width:min(920px,100vw - 32px)}
+.save-export-dialog.diagram-export-dialog{width:min(1180px,96vw);max-height:94dvh;padding:0;border:0;border-radius:9px;background:var(--action-bg);color:var(--action-text)}
+.diagram-export-dialog:has(.diagram-export){height:min(800px,94dvh)}
 .save-export-dialog>h3,.save-export-dialog>p,.save-export-dialog>.export-mode-switch,.save-export-dialog>.dialog-actions{flex:none}
 .save-export-dialog>.dialog-actions{border-top:1px solid #ccc;padding-top:12px}
 .export-dialog-content{scrollbar-gutter:stable;flex:0 auto;min-height:0;max-height:calc(100dvh - 190px);overflow:auto}
@@ -1302,6 +1303,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   overflow: auto;
   border-top: 1px solid #6c5135;
 }
+.uml-full .uml-members { max-height: none; }
 .uml-file .uml-member {
   padding: 0 7px;
   font: .75rem/var(--uml-row-height) monospace;

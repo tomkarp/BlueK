@@ -1,10 +1,25 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+
+async function expectBentInheritanceApproach(inheritancePath: Locator) {
+  const approach = await inheritancePath.evaluate(path => {
+    const points = path.getAttribute("d")!.split(/[ML] /).slice(1)
+      .map(point => point.trim().split(" ").map(Number));
+    const [beforeBend, bend, tip] = points.slice(-3);
+    return {
+      bent: points.length > 2 && (beforeBend[0] === bend[0]) !== (bend[0] === tip[0]),
+      length: Math.hypot(tip[0] - bend[0], tip[1] - bend[1]),
+    };
+  });
+  expect(approach.bent).toBe(true);
+  expect(approach.length).toBeGreaterThanOrEqual(18);
+}
 
 test("the UML view derives relationships and editor links from the compiled project", async ({ page }) => {
   const project = {
     format: "bluek-project",
     version: 1,
     files: [
+      { fileName: "Helpers.kt", source: "private fun helper() {}" },
       { fileName: "Named.kt", source: "interface Named { fun title(): String }" },
       { fileName: "Customer.kt", source: "class Customer(val name: String)" },
       { fileName: "Base.kt", source: "open class Base(val customer: Customer)" },
@@ -16,6 +31,7 @@ test("the UML view derives relationships and editor links from the compiled proj
           "    protected fun revise() {}",
           "    public fun <T> updateCustomerRecords(records: List<T>, replacement: T) {}",
           '    override fun title(): String = "Order"',
+          "    private fun recordContact() {}",
           "}",
         ].join("\n"),
       },
@@ -59,7 +75,12 @@ test("the UML view derives relationships and editor links from the compiled proj
     const { left, top } = (element.parentElement as HTMLElement).style;
     return { left, top };
   })).toEqual(originalPosition);
-  await expect(order.getByRole("button", { name: "− contacts: List<Customer>", exact: true })).toBeVisible();
+  const privateProperty = order.getByRole("button", { name: "− contacts: List<Customer>", exact: true });
+  const privateMethod = order.getByRole("button", { name: "− recordContact()", exact: true });
+  const privateFunction = page.locator(".uml-functions").getByRole("button", { name: "− helper()", exact: true });
+  await expect(privateProperty).toHaveCount(0);
+  await expect(privateMethod).toHaveCount(0);
+  await expect(page.locator(".uml-functions")).toHaveCount(0);
   await expect(order.getByRole("button", { name: "+ previous: Order?", exact: true })).toBeVisible();
   await expect(order.getByRole("button", { name: "# revise()", exact: true })).toBeVisible();
   const longMethod = order.getByRole("button", { name: "+ updateCustomerRecords(records: List<T>, replacement: T)", exact: true });
@@ -71,6 +92,17 @@ test("the UML view derives relationships and editor links from the compiled proj
   await button("Diagram options").click();
   await page.getByRole("radio", { name: "Full view", exact: true }).check();
   await expect.poll(overflows).toBe(false);
+  await expect(privateMethod).toHaveCount(0);
+  const privateElements = page.getByRole("checkbox", { name: "Show private elements" });
+  await expect(privateElements).not.toBeChecked();
+  await privateElements.check();
+  await expect(privateProperty).toBeVisible();
+  await expect(privateMethod).toBeVisible();
+  await expect(privateFunction).toBeVisible();
+  await privateElements.uncheck();
+  await expect(privateProperty).toHaveCount(0);
+  await expect(privateMethod).toHaveCount(0);
+  await expect(page.locator(".uml-functions")).toHaveCount(0);
   await page.getByRole("radio", { name: "Preview", exact: true }).check();
   await page.keyboard.press("Escape");
   await expect(order.getByRole("button", { name: "customer: Customer" })).toHaveCount(0);
@@ -82,6 +114,10 @@ test("the UML view derives relationships and editor links from the compiled proj
   const associations = page.getByRole("checkbox", { name: "Show associations" });
   await expect(associations).not.toBeChecked();
   await associations.check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".uml-relations text")).toHaveText(["customer", "previous"]);
+  await button("Diagram options").click();
+  await privateElements.check();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-uml-relation="association"]')).toHaveCount(3);
   await expect(page.locator(".uml-relations text")).toHaveText(["customer", "contacts", "previous"]);
@@ -140,7 +176,10 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
     ],
   };
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
-  await page.getByRole("button", { name: "Diagram view", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sprite", exact: true })).toBeVisible();
+  const diagram = page.getByRole("button", { name: "Diagram view", exact: true });
+  await diagram.click();
+  await expect(diagram).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Compile", exact: true }).click();
   const layer = page.locator(".canvas");
   for (const name of ["World", "Actor", "Image", "Sprite"]) {
@@ -165,7 +204,12 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
   await previewRows.press("Tab");
   await expect(functionList).toHaveCSS("max-height", "33px");
   await page.getByRole("radio", { name: "Full view", exact: true }).check();
-  await expect(functionList).toHaveCSS("max-height", "113px");
+  await expect(functionList).toHaveCSS("max-height", "none");
+  const actor = layer.locator('[data-uml-class="Actor"]');
+  const actorMethods = actor.locator(".uml-members").last();
+  await expect(actorMethods.locator(".uml-member")).toHaveCount(10);
+  await expect.poll(() => actorMethods.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+  await expect(actor.locator(".uml-member-disclosures")).toHaveCount(0);
   await page.keyboard.press("Escape");
   const apiFunction = layer.getByRole("button", { name: /^playSound\(/ }).first();
   await expect(apiFunction).toBeVisible();
@@ -179,6 +223,58 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
   await expect(page.getByRole("dialog", { name: /World/ })).toBeVisible();
 });
 
+
+test("auto-layout centers subclasses below wider parents and distributes siblings", async ({ page }) => {
+  await page.setViewportSize({ width: 1680, height: 1000 });
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    files: [
+      { fileName: "SingleParent.kt", source: "open class SingleParent { fun methodWithAVeryLongSignature(firstArgument: String, secondArgument: String) {} }" },
+      { fileName: "SingleChild.kt", source: "class SingleChild : SingleParent()" },
+      { fileName: "SiblingParent.kt", source: "open class SiblingParent {}" },
+      { fileName: "FirstChild.kt", source: "class FirstChild : SiblingParent()" },
+      { fileName: "SecondChild.kt", source: "class SecondChild : SiblingParent()" },
+    ],
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(button("SingleParent")).toBeVisible();
+  const arrange = async () => {
+    await button("Diagram options").click();
+    await button("Arrange diagram").click();
+  };
+  const center = ({ x, width }: { x: number; width: number }) => x + width / 2;
+  for (const view of ["cards", "uml"]) {
+    if (view === "uml") {
+      await button("Diagram view").click();
+      await button("Compile").click();
+      await expect(page.locator('[data-uml-class="SingleParent"]')).toBeVisible();
+      await button("Diagram options").click();
+      await page.getByRole("radio", { name: "Full view", exact: true }).check();
+      await page.keyboard.press("Escape");
+    }
+    await arrange();
+    const bounds = async (name: string) => (await (view === "uml"
+      ? page.locator(`[data-uml-class="${name}"]`)
+      : button(name)).boundingBox())!;
+    const parent = await bounds("SingleParent");
+    const child = await bounds("SingleChild");
+    const siblingParent = await bounds("SiblingParent");
+    const first = await bounds("FirstChild");
+    const second = await bounds("SecondChild");
+    if (view === "uml") expect(parent.width).toBeGreaterThan(child.width);
+    expect(Math.abs(center(child) - center(parent))).toBeLessThan(1);
+    expect(child.y - (parent.y + parent.height)).toBeGreaterThan(0);
+    expect(child.y - (parent.y + parent.height)).toBeLessThan(76);
+    expect(first.y).toBe(second.y);
+    expect(first.y).toBeGreaterThan(siblingParent.y + siblingParent.height);
+    expect(Math.abs((first.x + second.x + second.width) / 2 - center(siblingParent))).toBeLessThan(1);
+    expect(second.x - (first.x + first.width)).toBeGreaterThan(0);
+    expect(second.x - (first.x + first.width)).toBeLessThan(88);
+    expect(child.x + child.width).toBeLessThan(first.x);
+  }
+});
 
 test("the inheritance tool edits Kotlin from UML and recompiling draws the new arrow", async ({ page }) => {
   const project = { format: "bluek-project", version: 1, files: [
@@ -227,6 +323,7 @@ test("diagram options control member previews, functions and saved obstacle-awar
   const options = button("Diagram options");
   const inheritance = page.getByRole("checkbox", { name: "Show inheritance arrows" });
   await expect(page.locator(".inheritance-edge")).toHaveCount(1);
+  await expectBentInheritanceApproach(page.locator(".inheritance-shaft"));
   await options.click();
   await expect(inheritance).toHaveCSS("opacity", "1");
   await inheritance.uncheck();
@@ -259,10 +356,10 @@ test("diagram options control member previews, functions and saved obstacle-awar
   await expect(blockerMethods).toHaveCSS("max-height", "17px");
   const showAll = page.getByRole("radio", { name: "Full view", exact: true });
   await showAll.check();
-  await expect(blockerProperties).toHaveCSS("max-height", "113px");
-  await expect(blockerMethods).toHaveCSS("max-height", "113px");
-  expect(await blockerProperties.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
-  expect(await blockerMethods.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  for (const section of [blockerProperties, blockerMethods]) {
+    await expect(section.locator(".uml-member")).toHaveCount(10);
+    await expect.poll(() => section.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+  }
   await page.getByRole("radio", { name: "Preview", exact: true }).check();
   await expect(blockerMethods).toHaveCSS("max-height", "17px");
   await page.getByRole("checkbox", { name: "Show associations" }).check();
@@ -288,6 +385,9 @@ test("diagram options control member previews, functions and saved obstacle-awar
     });
   });
   expect(await obstacleCrossings()).toEqual([false, false]);
+
+  await expectBentInheritanceApproach(page.locator('path[data-uml-relation="generalization"]'));
+
 
   const positions = () => page.locator(".uml-file").evaluateAll((cards) =>
     Object.fromEntries(cards.map(card => {

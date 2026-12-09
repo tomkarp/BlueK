@@ -47,26 +47,72 @@ export function arrangeDiagram(
     ranks.set(id, depth);
     return depth;
   };
-  const horizontalGap = 88;
-  const verticalGap = 76;
+  const horizontalGap = 52;
+  const verticalGap = 48;
   const left = 80;
-  const right = Math.max(left + Math.max(0, ...cards.map(card => card.width)), availableWidth - 28);
-  const rows: LayoutCard[][] = [];
-  const parentsAndChildren = new Set([...parents].flatMap(([child, values]) => [child, ...values]));
+  const right = availableWidth - 28;
+  const familyCards = new Set([...parents].flatMap(([child, values]) => [child, ...values]));
+  const children = new Map<string, LayoutCard[]>();
+  const roots: LayoutCard[] = [];
   for (const card of cards) {
-    if (parentsAndChildren.has(card.id)) (rows[rank(card.id)] ??= []).push(card);
+    if (!familyCards.has(card.id)) continue;
+    // Use one parent for horizontal alignment, but rank below every parent.
+    // Ignoring links that do not advance rank also breaks invalid source cycles.
+    let parent: string | undefined;
+    for (const candidate of parents.get(card.id) ?? []) {
+      if (rank(candidate) >= rank(card.id)) continue;
+      if (parent === undefined || rank(candidate) > rank(parent)) parent = candidate;
+    }
+    if (parent === undefined) {
+      roots.push(card);
+    } else {
+      const siblings = children.get(parent) ?? [];
+      siblings.push(card);
+      children.set(parent, siblings);
+    }
   }
-  // Fill spare row space with independent classes before introducing another row.
-  // This keeps a loosely related class from pushing an entire subclass row down.
-  for (const card of cards) {
-    if (card.functions || parentsAndChildren.has(card.id)) continue;
-    const availableRow = rows.find(row => row &&
-      left + row.reduce((width, item) => width + item.width + horizontalGap, card.width) <= right);
-    if (availableRow) availableRow.push(card);
-    else rows.push([card]);
+
+  const familyWidths = new Map<string, number>();
+  function branchWidth(card: LayoutCard): number {
+    const descendants = children.get(card.id) ?? [];
+    const descendantsWidth = descendants.reduce((width, child) => width + branchWidth(child), 0)
+      + horizontalGap * Math.max(0, descendants.length - 1);
+    const width = Math.max(card.width, descendantsWidth);
+    familyWidths.set(card.id, width);
+    return width;
   }
-  const functionCards = cards.filter(card => card.functions);
-  if (functionCards.length) rows.push(functionCards);
+
+  const rows: Array<Array<{ card: LayoutCard; x: number }>> = [];
+  function placeBranch(card: LayoutCard, x: number, firstRow: number) {
+    const width = familyWidths.get(card.id)!;
+    const row = rows[firstRow + rank(card.id)] ??= [];
+    row.push({ card, x: x + (width - card.width) / 2 });
+    const descendants = children.get(card.id) ?? [];
+    const descendantsWidth = descendants.reduce((total, child) => total + familyWidths.get(child.id)!, 0)
+      + horizontalGap * Math.max(0, descendants.length - 1);
+    let next = x + (width - descendantsWidth) / 2;
+    for (const child of descendants) {
+      placeBranch(child, next, firstRow);
+      next += familyWidths.get(child.id)! + horizontalGap;
+    }
+  }
+
+  // Wrap whole trees together. Multiple supertypes can link different
+  // trees, so those hierarchies share one set of rows.
+  const canWrapFamilies = [...parents.values()].every(values => values.size === 1)
+    && roots.every(root => rank(root.id) === 0);
+  let firstRow = 0;
+  let nextRoot = left;
+  for (const root of roots) {
+    const width = branchWidth(root);
+    if (canWrapFamilies && nextRoot > left && nextRoot + width > right) {
+      firstRow = rows.length;
+      nextRoot = left;
+    }
+    placeBranch(root, nextRoot, firstRow);
+    nextRoot += width + horizontalGap;
+  }
+
   const related = new Map<string, Set<string>>();
   for (const { source, target } of associations) {
     if (source === target || !ids.has(source) || !ids.has(target)) continue;
@@ -77,44 +123,44 @@ export function arrangeDiagram(
     }
   }
 
+  function placeLooseCards(looseCards: LayoutCard[], firstRow: number) {
+    const remaining = new Set(looseCards);
+    let previous: LayoutCard | undefined;
+    while (remaining.size) {
+      const card = (previous && [...remaining].find(candidate => related.get(previous!.id)?.has(candidate.id)))
+        ?? remaining.values().next().value!;
+      remaining.delete(card);
+      let index = firstRow;
+      while (true) {
+        const row = rows[index] ??= [];
+        const x = row.reduce((edge, entry) => Math.max(edge, entry.x + entry.card.width + horizontalGap), left);
+        if (!row.length || x + card.width <= right) {
+          row.push({ card, x });
+          break;
+        }
+        index++;
+      }
+      previous = card;
+    }
+  }
+
+  placeLooseCards(cards.filter(card => !card.functions && !familyCards.has(card.id)), 0);
+  placeLooseCards(cards.filter(card => card.functions && !familyCards.has(card.id)), rows.length);
+
   const result: Record<string, CardPosition> = {};
   let y = 0;
-  const centers = new Map<string, number>();
   for (const row of rows) {
-    if (!row) continue;
-    // Put descendants under their parents and keep associated cards adjacent.
-    const preferredX = new Map(row.map(({ id }) => {
-      const neighbors = [...(parents.get(id) ?? []), ...(related.get(id) ?? [])]
-        .flatMap(neighbor => centers.has(neighbor) ? [centers.get(neighbor)!] : []);
-      return [id, neighbors.length ? neighbors.reduce((sum, x) => sum + x, 0) / neighbors.length : Infinity];
-    }));
-    const remaining = new Set(row.sort((a, b) => preferredX.get(a.id)! - preferredX.get(b.id)!));
-    let x = left;
-    let height = 0;
-    let previous: string | undefined;
-    while (remaining.size) {
-      const card = (previous !== undefined
-        ? [...remaining].find(candidate => related.get(previous!)?.has(candidate.id))
-        : undefined) ?? remaining.values().next().value!;
-      remaining.delete(card);
-      if (x > left && x + card.width > right) {
-        y += height + verticalGap;
-        x = left;
-        height = 0;
-      }
-      result[card.id] = { x, y };
-      centers.set(card.id, x + card.width / 2);
-      x += card.width + horizontalGap;
-      height = Math.max(height, card.height);
-      previous = card.id;
-    }
-    y += height + verticalGap;
+    if (!row?.length) continue;
+    for (const { card, x } of row) result[card.id] = { x, y };
+    y += Math.max(...row.map(({ card }) => card.height)) + verticalGap;
   }
   return result;
 }
 
 const edgeClearance = 10;
 const bendCost = 24;
+// Both inheritance markers need room for the 12 px triangle and its stroke.
+export const inheritanceArrowApproach = 18;
 
 function expanded(box: DiagramBounds, margin: number): DiagramBounds {
   return {
@@ -214,6 +260,7 @@ export function routeDiagramLink(
   target: DiagramBounds,
   obstacles: readonly DiagramBounds[],
   separate = false,
+  minTargetApproach = 0,
   clearance = edgeClearance,
 ): CardPosition[] | undefined {
   const same = source === target;
@@ -240,8 +287,9 @@ export function routeDiagramLink(
     if (clear(loop, others)) return loop;
   }
 
+  const targetClearance = Math.max(clearance, minTargetApproach);
   const choices = ports(source, clearance, separate ? -6 : 0).flatMap((start, index) =>
-    ports(target, clearance, separate ? 6 : 0).flatMap((end, targetIndex) => {
+    ports(target, targetClearance, separate ? 6 : 0).flatMap((end, targetIndex) => {
       if (same && index === targetIndex) return [];
       if (start.outside.x < 0 || start.outside.y < 0 || end.outside.x < 0 || end.outside.y < 0) return [];
       if (!clear([start.boundary, start.outside], others) || !clear([end.outside, end.boundary], others)) return [];
@@ -249,7 +297,7 @@ export function routeDiagramLink(
       return [{ start, end, cost: Math.abs(start.outside.x - end.outside.x) + Math.abs(start.outside.y - end.outside.y) }];
     }),
   ).sort((a, b) => a.cost - b.cost);
-  const boxes = [...others, expanded(source, clearance), ...(same ? [] : [expanded(target, clearance)])];
+  const boxes = [...others, expanded(source, clearance), ...(same ? [] : [expanded(target, targetClearance)])];
   for (const { start, end } of choices) {
     const path = orthogonalRoute(start.outside, end.outside, boxes);
     if (!path) continue;
@@ -261,7 +309,7 @@ export function routeDiagramLink(
       return !(a.x === point.x && point.x === b.x || a.y === point.y && point.y === b.y);
     });
   }
-  if (clearance === edgeClearance) return routeDiagramLink(source, target, obstacles, separate, 2);
+  if (clearance === edgeClearance) return routeDiagramLink(source, target, obstacles, separate, minTargetApproach, 2);
 }
 
 export function diagramPath(points: readonly CardPosition[]) {

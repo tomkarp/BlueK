@@ -24,6 +24,20 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   BluePlay in Chromium. Checked SVG, transparent PNG, and the narrow dialog
   at 535 CSS pixels. Adjusted checkbox alignment and grouped the actions
   in the dialog footer, then inspected the new layout.
+- GUI-171: The export dialog now follows Print preview with card selection on
+  the left, live preview on the right, and actions in the header. Chromium
+  and WebKit passed the diagram export and source-print tests, including
+  card selection, arrow filtering, an empty selection, and stacking at
+  535 CSS pixels. The export test intercepted the clipboard write and
+  compared its PNG with the PNG download. All eight UML cases also passed
+  in both browsers before the final spacing adjustments. Visually inspected
+  the wide dialog in Chromium. Typecheck and i18n checks passed.
+- GUI-171: Diagram exports start with a transparent background. The export
+  regression checks the unchecked default and opt-in background in SVG.
+  Chromium and WebKit passed the updated test.
+- GUI-171: The clipboard success message disappears after three seconds.
+  The diagram export browser test advanced the clock and verified dismissal
+  in Chromium and WebKit. Typecheck passed.
 
 ### UML diagram — 2026-12-08
 
@@ -135,6 +149,36 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   bundle. With that expectation updated for diagnosis, the same native
   scheduler assertion failed with both bundles. The workspace smoke cannot
   resolve the Vite virtual project-templates module in its standalone bundler.
+
+- GUI-170 (2026-12-09): UML hides private properties, methods, and top-level
+  functions by default, including associations derived from private properties.
+  The diagram menu toggles visibility without recompiling. A page reload
+  restores the default. Chromium and WebKit each passed all seven UML cases.
+  Typecheck and i18n checks passed. Visual acceptance is pending.
+
+- GUI-170 (2026-12-09): Routed UML inheritance and realization arrows reserve
+  14 pixels on the final approach to the superclass or interface so the line
+  meets the triangle at its base. The obstacle regression reproduced the
+  original 10-pixel approach before the fix. Chromium and WebKit each passed
+  all seven UML tests and the diagram export test. Typecheck passed. Visual
+  acceptance of the Firefly template is pending.
+
+- GUI-170 (2026-12-09): Full view no longer caps compartments at seven rows.
+  The BluePlay browser regression confirms that all ten Actor methods fit
+  without vertical scrolling. The obstacle regression checks the increased
+  18-pixel final approach for bent inheritance arrows. Chromium and WebKit
+  each passed all seven UML cases and the export case. Typecheck passed.
+  Visual acceptance of the new arrow spacing is pending.
+
+- GUI-170 (2026-12-09): Automatic layout uses 52-pixel horizontal gaps and
+  48-pixel gaps between rows. Browser geometry checks verify centered single
+  subclasses below wider superclasses and sibling groups centered without
+  overlap in both views. The 18-pixel final approach now also applies to
+  bent inheritance arrows in Class cards. Chromium and WebKit each passed
+  the nine layout and export cases and the three focused cases on the final
+  changes. An initial WebKit run missed the BluePlay view switch. The test
+  now waits for the imported project before switching views. Firefox could
+  not launch with its temporary profile. Typecheck passed.
 
 ### Desktop zoom — 2026-12-08
 

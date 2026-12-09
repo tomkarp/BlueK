@@ -6,7 +6,7 @@
   import { arrangeDiagram } from "../diagramLayout";
   import { captureDiagram } from "../diagramExport";
   import { compactInheritanceLinks } from "../classDiagramInteraction";
-  import { measureUmlRelations, umlClassesByFile, umlRelations } from "../umlModel";
+  import { measureUmlRelations, umlClassesByFile, umlRelations, withoutPrivateUmlElements } from "../umlModel";
   import type { ClassMeta, ProjectFile, SourceLocation } from "../../../runtime-contract/src/index";
 
   import type { BenchObject } from "../uiTypes";
@@ -15,6 +15,7 @@
     diagramView: "cards" | "uml";
     showAssociations: boolean;
     showFunctions: boolean;
+    showPrivateElements: boolean;
     umlFullMembers: boolean;
     umlMemberLimit: number;
     applyAutoLayout: (positions: Record<string, CardPosition>) => void;
@@ -53,6 +54,7 @@
     diagramView,
     showAssociations,
     showFunctions,
+    showPrivateElements,
     umlFullMembers,
     umlMemberLimit,
     applyAutoLayout,
@@ -105,7 +107,10 @@
       }));
     }
   });
-  const groups = $derived(compiled?.version === documentVersion ? compiled.groups : undefined);
+  const compiledGroups = $derived(compiled?.version === documentVersion ? compiled.groups : undefined);
+  const groups = $derived(diagramView === "uml" && !showPrivateElements && compiledGroups
+    ? withoutPrivateUmlElements(compiledGroups)
+    : compiledGroups);
   const visibleUmlClasses = $derived(displayFiles.flatMap((file) =>
     showTestClasses || !testFileIds.includes(file.id) ? groups?.get(file.id) ?? [] : [],
   ));
@@ -163,7 +168,7 @@
     cardLayer.parentElement?.scrollTo(0, 0);
   }
 
-  const expandedMemberRows = $derived(umlFullMembers ? 7 : Math.max(7, umlMemberLimit + 1));
+  const expandedMemberRows = $derived(Math.max(7, umlMemberLimit + 1));
   let measured = $state.raw<ReturnType<typeof measureUmlRelations>>([]);
   $effect(() => {
     if (diagramView !== "uml" || !cardLayer) return;
@@ -210,6 +215,8 @@
     {#each inheritanceEdges.filter((edge) => showTestClasses || (!testFileIds.includes(edge.id) && !testFileIds.includes(edge.parentId))) as edge, index (edge.id)}
       <svg
         class="inheritance-edge"
+        data-diagram-source={edge.id}
+        data-diagram-target={edge.parentId}
         aria-hidden="true"
         style={`z-index:${Math.max(displayCardLayers[displayFiles.findIndex((file) => file.id === edge.id)] ?? edge.zIndex, displayCardLayers[displayFiles.findIndex((file) => file.id === edge.parentId)] ?? edge.zIndex)}`}
         ><defs
@@ -254,14 +261,16 @@
           </marker>
         </defs>
         {#each measured as edge (`${edge.source}:${edge.target}:${edge.kind}`)}
-          <path
-            class:realization={edge.kind === "realization"}
-            class:association={edge.kind === "association"}
-            data-uml-relation={edge.kind}
-            d={edge.path}
-            marker-end={`url(#${markerId}-${edge.kind === "association" ? "arrow" : "triangle"})`}
-          />
-          {#if edge.label}<text x={edge.x} y={edge.y} dy="-0.35em">{edge.label}</text>{/if}
+          <g data-diagram-source={edge.source} data-diagram-target={edge.target}>
+            <path
+              class:realization={edge.kind === "realization"}
+              class:association={edge.kind === "association"}
+              data-uml-relation={edge.kind}
+              d={edge.path}
+              marker-end={`url(#${markerId}-${edge.kind === "association" ? "arrow" : "triangle"})`}
+            />
+            {#if edge.label}<text x={edge.x} y={edge.y} dy="-0.35em">{edge.label}</text>{/if}
+          </g>
         {/each}
       </svg>
     {/if}
@@ -311,9 +320,9 @@
               {@const functions = item.kind === "functions"}
               {@const propertyKey = JSON.stringify([file.id, item.id, "properties"])}
               {@const methodKey = JSON.stringify([file.id, item.id, "methods"])}
-              {@const propertiesFull = umlFullMembers || sectionExpanded(propertyKey)}
-              {@const methodsFull = umlFullMembers || sectionExpanded(methodKey)}
-              <article data-uml-class={functions ? undefined : item.id} class:uml-functions={functions}>
+              {@const propertiesExpanded = sectionExpanded(propertyKey)}
+              {@const methodsExpanded = sectionExpanded(methodKey)}
+              <article data-diagram-item={item.id} data-uml-class={functions ? undefined : item.id} class:uml-functions={functions}>
                 <button class="uml-title" type="button"
                   onpointerdown={(event) => {
                     // Dragging uses the file card's shared project coordinates.
@@ -339,14 +348,14 @@
                   <b>{item.name}{item.typeParameters.length ? `<${item.typeParameters.join(", ")}>` : ""}</b>
                 </button>
                 {#if !functions || properties.length}
-                  <div class="uml-members" style:--uml-visible-rows={propertiesFull ? expandedMemberRows : umlMemberLimit}>
+                  <div class="uml-members" style:--uml-visible-rows={propertiesExpanded ? expandedMemberRows : umlMemberLimit}>
                     {#each properties as property (property.id)}
                       {@render member(`${visibilityPrefix(property)}${property.name}: ${property.type.displayName}`, file, property.location)}
                     {/each}
                   </div>
                 {/if}
                 {#if !functions || methods.length}
-                  <div class="uml-members" style:--uml-visible-rows={methodsFull ? expandedMemberRows : umlMemberLimit}>
+                  <div class="uml-members" style:--uml-visible-rows={methodsExpanded ? expandedMemberRows : umlMemberLimit}>
                     {#each methods as method (method.id)}
                       {@const parameters = method.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
                       {@const returns = method.returnType.displayName === "Unit" ? "" : `: ${method.returnType.displayName}`}
@@ -357,10 +366,10 @@
                 {#if !functions && !umlFullMembers && (properties.length > umlMemberLimit || methods.length > umlMemberLimit)}
                   <div class="uml-member-disclosures">
                     {#if properties.length > umlMemberLimit}
-                      {@render moreMembers(propertyKey, propertiesFull, properties.length - umlMemberLimit, "properties")}
+                      {@render moreMembers(propertyKey, propertiesExpanded, properties.length - umlMemberLimit, "properties")}
                     {/if}
                     {#if methods.length > umlMemberLimit}
-                      {@render moreMembers(methodKey, methodsFull, methods.length - umlMemberLimit, "methods")}
+                      {@render moreMembers(methodKey, methodsExpanded, methods.length - umlMemberLimit, "methods")}
                     {/if}
                   </div>
                 {/if}

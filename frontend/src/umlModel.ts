@@ -1,7 +1,7 @@
 import type { ClassMeta, ProjectFile, TypeRef } from "../../runtime-contract/src/index";
 import { bluePlayFunctions } from "./bluePlayApi";
 import { bluePlayLibraryFiles } from "./bluePlayCards";
-import { diagramPath, routeDiagramLink, type DiagramBounds } from "./diagramLayout";
+import { diagramPath, inheritanceArrowApproach, routeDiagramLink, type DiagramBounds } from "./diagramLayout";
 
 export interface UmlRelation {
   source: string;
@@ -40,6 +40,17 @@ export function umlClassesByFile(classes: readonly ClassMeta[], files: readonly 
     }]);
   }
   return result;
+}
+
+export function withoutPrivateUmlElements(groups: ReadonlyMap<string, ClassMeta[]>) {
+  return new Map([...groups].map(([fileId, items]) => [
+    fileId,
+    items.map(item => ({
+      ...item,
+      properties: item.properties.filter(property => property.visibility !== "private"),
+      methods: item.methods.filter(method => method.visibility !== "private"),
+    })).filter(item => item.kind !== "functions" || item.methods.length > 0),
+  ]));
 }
 
 const collectionTypes = new Set([
@@ -121,7 +132,7 @@ export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlR
         edge.source === relation.target && edge.target === relation.source
       ),
     );
-    const points = routeDiagramLink(from, to, others, separate);
+    const points = routeDiagramLink(from, to, others, separate, relation.kind === "association" ? 0 : inheritanceArrowApproach);
     if (!points) continue;
     const segments = points.slice(1).map((end, index) => {
       const start = points[index];

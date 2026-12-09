@@ -299,13 +299,6 @@
       aria-labelledby="save-export-title"
       use:containClicks
     >
-      <h3 id="save-export-title">
-        {t(
-          toolbarDialog === "save"
-            ? saveView === "diagram" ? "ui.diagramExport.title" : "ui.common.saveExport"
-            : "ui.transfer.share",
-        )}
-      </h3>
       {#if toolbarDialog === "save" && saveView === "diagram"}
         <DiagramExportOptions
           diagram={diagramExport}
@@ -316,7 +309,9 @@
           }}
           close={() => (toolbarDialog = null)}
         />
-      {:else}<div class="export-dialog-content">
+      {:else}
+      <h3 id="save-export-title">{t(toolbarDialog === "save" ? "ui.common.saveExport" : "ui.transfer.share")}</h3>
+      <div class="export-dialog-content">
         {#if toolbarDialog === "save"}
           {#if saveView === "choices"}
             <div class="project-choice-list">

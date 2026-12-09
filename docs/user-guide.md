@@ -45,10 +45,10 @@ methods. Empty compartments remain visible.
 Choose **Preview** or **Full view** in Diagram options. The preview starts
 with three rows per section. Change **Preview rows per section** to adjust the
 height of attribute, method, and function lists. Full view widens cards to
-fit their signatures up to the available size limit and shows up to seven
-rows per compartment before scrolling.
-Scroll down for more entries or sideways for very long signatures. In Preview,
-a disclosure button can expand one class compartment.
+fit their signatures up to the available width limit and displays every row
+allowed by the current visibility settings. Scroll sideways within a section
+for very long signatures. In Preview, scroll down for more entries or use the
+disclosure button to expand one class compartment.
 
 Use the sidebar inheritance tool in either view and select the subclass followed
 by its superclass. In UML, compile first so the classes are available for
@@ -60,9 +60,12 @@ always open and use the same row settings as methods. Double-click a function
 to jump to source or open the
 BluePlay API help. Hide these cards from UML with **Show functions**.
 
-**Arrange diagram** groups related cards, places superclasses above subclasses,
-and routes arrows around intervening cards. In Class cards, arranging or
-dragging updates the saved positions for that view.
+**Arrange diagram** groups related cards and routes arrows around intervening
+cards. A single subclass is centered below its superclass. Multiple subclasses
+are spaced side by side beneath their superclass. When a class has multiple
+supertypes, one determines its horizontal alignment and all determine its
+vertical level. In Class cards, arranging or dragging updates the saved
+positions for that view.
 
 **Share positions with class cards** is on by default. Moving a card in
 either view updates the shared position. Turn sharing off to start an
@@ -170,10 +173,13 @@ shows player options and the **Export as HTML** action. **Back** returns to
 the format choices. The save dialog does not publish public links.
 
 **Export diagram …** opens a preview of the current Class cards or UML view.
-It includes cards outside the visible canvas and uses the current layout,
-visibility settings, and member row limits. Choose SVG for scalable graphics
-or PNG for an image with a selectable resolution. The background and arrows
-can be omitted.
+The list includes available cards outside the visible canvas. Uncheck cards to
+exclude them from the live preview, file, and clipboard image. An arrow is
+included when both connected cards are selected and **Include arrows** is on.
+The export keeps the current layout, visibility settings, and member row
+limits. Choose SVG for scalable graphics or PNG for an image with a selectable
+resolution. The background is transparent by default. **Copy image** places
+a PNG on the clipboard, using the same selection and background option.
 
 **Print source code …** under **Export formats** opens a preview of the current
 project, including unsaved edits. **Cmd+P** on macOS or **Ctrl+P** on Windows

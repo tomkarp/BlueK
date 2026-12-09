@@ -1,7 +1,7 @@
 import type { ProjectFile } from "../../runtime-contract/src/index";
 import type { CardPosition, InheritanceEdge } from "./uiTypes";
 import { sourceSuperclass } from "./uiParity";
-import { diagramPath, routeDiagramLink } from "./diagramLayout";
+import { diagramPath, inheritanceArrowApproach, routeDiagramLink } from "./diagramLayout";
 
 export interface DiagramInteractionHost {
   files: () => ProjectFile[];
@@ -162,7 +162,7 @@ export function measureInheritanceEdges(
     const end = bounds.get(target);
     if (!start || !end) return [];
     const obstacles = [...bounds.values()].filter(box => box !== start && box !== end);
-    const points = routeDiagramLink(start, end, obstacles);
+    const points = routeDiagramLink(start, end, obstacles, false, inheritanceArrowApproach);
     if (!points) return [];
     return [{
       id: source,

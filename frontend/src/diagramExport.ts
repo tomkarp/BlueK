@@ -1,5 +1,3 @@
-import { downloadFile } from "./projectBrowserIO";
-
 interface Box {
   x: number;
   y: number;
@@ -7,7 +5,26 @@ interface Box {
   height: number;
 }
 
+interface DiagramCard {
+  id: string;
+  name: string;
+  box: Box;
+  svg: string;
+}
+
+interface DiagramArrow {
+  source: string;
+  target: string;
+  boxes: Box[];
+  svg: string;
+}
+
 export interface DiagramExport {
+  cards: DiagramCard[];
+  arrows: DiagramArrow[];
+}
+
+interface DiagramSelection {
   cards: string;
   arrows: string;
   bounds: Box;
@@ -98,48 +115,60 @@ export function captureDiagram(layer: HTMLElement): DiagramExport | undefined {
   const files = [...layer.querySelectorAll<HTMLElement>(":scope > .classcard")]
     .filter(card => getComputedStyle(card).visibility === "visible")
     .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex));
-  const cardBoxes: Box[] = [];
+  let index = 0;
   const cards = files.flatMap(file => {
     const articles = [...file.querySelectorAll<HTMLElement>(":scope > article")];
     return (articles.length ? articles : [file]).map(card => {
       const box = relativeBox(card, origin);
-      const index = cardBoxes.push(box);
-      return articles.length
+      const id = (card.dataset.diagramItem ?? file.dataset.diagramFile)!;
+      const name = card.querySelector(".uml-title b, .card-header strong")?.textContent?.trim() ?? id;
+      index++;
+      const svg = articles.length
         ? umlCard(card, box, origin, index, file.classList.contains("test-card"))
         : compactCard(card, box, origin, index);
+      return { id, name, box, svg };
     });
   });
   if (!cards.length) return undefined;
 
-  const arrowBoxes: Box[] = [];
-  const arrows = [...layer.parentElement!.querySelectorAll<SVGSVGElement>(".uml-relations, .inheritance-edge")]
-    .map(svg => {
-      const offset = relativeBox(svg, origin);
-      const paths = [...svg.querySelectorAll<SVGPathElement>(":scope > path")].map(path => {
-        const d = path.getAttribute("d");
-        if (!d) return "";
-        const box = path.getBBox();
-        arrowBoxes.push({ x: box.x + offset.x, y: box.y + offset.y, width: box.width, height: box.height });
-        const association = path.classList.contains("association");
-        const dashed = path.classList.contains("realization");
-        return `<path d="${escape(d)}" stroke="${edgeInk}" fill="none" stroke-width="${association ? 1.2 : 1.5}" ${dashed ? 'stroke-dasharray="6 4"' : ""} marker-end="url(#${association ? "association" : "inheritance"})"/>`;
-      });
-      const labels = [...svg.querySelectorAll("text")].map(label => {
-        arrowBoxes.push(relativeBox(label, origin));
-        return text(label.textContent ?? "", Number(label.getAttribute("x")), Number(label.getAttribute("y")) - 8,
-          12, `font-family="${mono}" text-anchor="middle" stroke="${paper}" stroke-width="3" paint-order="stroke"`);
-      });
-      return `<g transform="translate(${n(offset.x)} ${n(offset.y)})">${paths.join("")}${labels.join("")}</g>`;
+  const arrows = [...layer.parentElement!.querySelectorAll<SVGElement>("[data-diagram-source]")]
+    .flatMap(group => {
+      const path = group.querySelector<SVGPathElement>(":scope > path");
+      const d = path?.getAttribute("d");
+      if (!path || !d) return [];
+      const offset = relativeBox(group.closest("svg")!, origin);
+      const bounds = path.getBBox();
+      const boxes = [{ x: bounds.x + offset.x, y: bounds.y + offset.y, width: bounds.width, height: bounds.height }];
+      const association = path.classList.contains("association");
+      const dashed = path.classList.contains("realization");
+      const line = `<path d="${escape(d)}" stroke="${edgeInk}" fill="none" stroke-width="${association ? 1.2 : 1.5}" ${dashed ? 'stroke-dasharray="6 4"' : ""} marker-end="url(#${association ? "association" : "inheritance"})"/>`;
+      const label = group.querySelector("text");
+      if (label) boxes.push(relativeBox(label, origin));
+      const caption = label ? text(label.textContent ?? "", Number(label.getAttribute("x")), Number(label.getAttribute("y")) - 8,
+        12, `font-family="${mono}" text-anchor="middle" stroke="${paper}" stroke-width="3" paint-order="stroke"`) : "";
+      const svg = `<g transform="translate(${n(offset.x)} ${n(offset.y)})">${line}${caption}</g>`;
+      return [{ source: group.dataset.diagramSource!, target: group.dataset.diagramTarget!, boxes, svg }];
     });
-  const boxes = [...cardBoxes, ...arrowBoxes];
+  return { cards, arrows };
+}
+
+export function selectDiagram(diagram: DiagramExport, excluded: ReadonlySet<string>, relationships: boolean): DiagramSelection | undefined {
+  const cards = diagram.cards.filter(card => !excluded.has(card.id));
+  if (!cards.length) return undefined;
+  const included = new Set(cards.map(card => card.id));
+  const arrows = relationships
+    ? diagram.arrows.filter(arrow => included.has(arrow.source) && included.has(arrow.target))
+    : [];
+  const boxes = [...cards.map(card => card.box), ...arrows.flatMap(arrow => arrow.boxes)];
   const x = Math.floor(Math.min(...boxes.map(box => box.x))) - 24;
   const y = Math.floor(Math.min(...boxes.map(box => box.y))) - 24;
   const right = Math.ceil(Math.max(...boxes.map(box => box.x + box.width))) + 24;
   const bottom = Math.ceil(Math.max(...boxes.map(box => box.y + box.height))) + 24;
-  return { cards: cards.join(""), arrows: arrows.join(""), bounds: { x, y, width: right - x, height: bottom - y } };
+  return { cards: cards.map(card => card.svg).join(""), arrows: arrows.map(arrow => arrow.svg).join(""),
+    bounds: { x, y, width: right - x, height: bottom - y } };
 }
 
-export function diagramSvg(diagram: DiagramExport, background: boolean, relationships: boolean, size: Pick<Box, "width" | "height"> = diagram.bounds) {
+export function diagramSvg(diagram: DiagramSelection, background: boolean, size: Pick<Box, "width" | "height"> = diagram.bounds) {
   const { x, y, width, height } = diagram.bounds;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="${x} ${y} ${width} ${height}" fill="${ink}" font-family="${font}">
   <defs>
@@ -152,7 +181,7 @@ export function diagramSvg(diagram: DiagramExport, background: boolean, relation
     <marker id="association" viewBox="0 0 10 12" refX="9" refY="6" markerWidth="10" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M1 1L9 6L1 11" stroke="${edgeInk}" fill="none"/>
     </marker>
-  </defs>${background ? `<rect ${boxAttrs(diagram.bounds)} fill="${paper}"/>` : ""}${relationships ? diagram.arrows : ""}${diagram.cards}</svg>`;
+  </defs>${background ? `<rect ${boxAttrs(diagram.bounds)} fill="${paper}"/>` : ""}${diagram.arrows}${diagram.cards}</svg>`;
 }
 
 export function diagramPngSize({ width, height }: Box, scale: number) {
@@ -161,17 +190,23 @@ export function diagramPngSize({ width, height }: Box, scale: number) {
   return { width: Math.max(1, Math.floor(width * safeScale)), height: Math.max(1, Math.floor(height * safeScale)) };
 }
 
-export async function downloadDiagramPng(url: string, size: { width: number; height: number }, fileName: string) {
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = size.width;
-  canvas.height = size.height;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Canvas unavailable.");
-  context.drawImage(image, 0, 0, size.width, size.height);
-  const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
-  if (!png) throw new Error("PNG encoding failed.");
-  downloadFile(new Uint8Array(await png.arrayBuffer()), "image/png", fileName);
+export async function diagramPng(svg: string, size: { width: number; height: number }) {
+  const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas unavailable.");
+    context.drawImage(image, 0, 0, size.width, size.height);
+    return await new Promise<Blob>((resolve, reject) => canvas.toBlob(png => {
+      if (png) resolve(png);
+      else reject(new Error("PNG encoding failed."));
+    }, "image/png"));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }

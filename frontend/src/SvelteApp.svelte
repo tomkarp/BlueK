@@ -591,6 +591,7 @@
     bind:showInheritance={project.showInheritance}
     bind:showAssociations={project.showAssociations}
     bind:showFunctions={project.showFunctions}
+    bind:showPrivateElements={project.showPrivateElements}
     bind:umlFullMembers={project.umlFullMembers}
     bind:umlMemberLimit={project.umlMemberLimit}
     autoLayout={() => classDiagram?.autoLayout()}
@@ -642,6 +643,7 @@
         <ClassDiagram
           bind:this={classDiagram}
           showFunctions={project.showFunctions}
+          showPrivateElements={project.showPrivateElements}
           umlFullMembers={project.umlFullMembers}
           umlMemberLimit={project.umlMemberLimit}
           applyAutoLayout={project.applyAutoLayout}

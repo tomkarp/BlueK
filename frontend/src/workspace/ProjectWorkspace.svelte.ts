@@ -247,6 +247,7 @@ export class ProjectWorkspace {
   inheritanceSelection = $state("");
   diagramView = $state<"cards" | "uml">("cards");
   showFunctions = $state(true);
+  showPrivateElements = $state(false);
   umlFullMembers = $state(false);
   umlMemberLimit = $state(3);
   umlCardPositions = $state.raw<Record<string, CardPosition> | undefined>();

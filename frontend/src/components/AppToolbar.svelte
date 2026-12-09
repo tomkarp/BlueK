@@ -25,6 +25,7 @@
     showInheritance: boolean;
     showAssociations: boolean;
     showFunctions: boolean;
+    showPrivateElements: boolean;
     umlFullMembers: boolean;
     umlMemberLimit: number;
     autoLayout: () => void;
@@ -69,6 +70,7 @@
     showInheritance = $bindable(),
     showAssociations = $bindable(),
     showFunctions = $bindable(),
+    showPrivateElements = $bindable(),
     umlFullMembers = $bindable(),
     umlMemberLimit = $bindable(),
     autoLayout,
@@ -203,6 +205,7 @@
       {#if diagramView === "uml"}
         <label><input type="checkbox" bind:checked={showAssociations} /> {t("ui.toolbar.showAssociations")}</label>
         <label><input type="checkbox" bind:checked={showFunctions} /> {t("ui.diagram.showFunctions")}</label>
+        <label><input type="checkbox" bind:checked={showPrivateElements} /> {t("ui.diagram.showPrivateElements")}</label>
         <fieldset>
           <legend>{t("ui.diagram.detailLevel")}</legend>
           <div class="diagram-detail-options">
