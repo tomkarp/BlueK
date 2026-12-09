@@ -74,7 +74,24 @@ Supporting modules:
 - `classDiagramInteraction.ts`: card drag and arrow DOM measurements.
   `objectMenuMethods.ts`: visible method derivation from metadata.
 - `runtimeMetadata.ts`: cards and inherited members from the Kotlite manifest.
+- `diagramLayout.ts`: sizes measured by the diagram flow into row placement
+  and obstacle-aware edge routing. ProjectWorkspace owns shared card
+  positions and the optional independent UML position map. Presence of that
+  map marks an independent layout, including an empty map. Separating the
+  views snapshots card positions. UML auto-layout does the same before
+  applying the arrangement. Sharing removes the UML map. The version-1
+  project file stores both maps by filename. The client and share server
+  validate both maps.
+- `umlModel.ts`: read-only UML projection from compiled class metadata and
+  project file IDs. Class and member locations come from Kotlite. The diagram
+  keeps its last successful projection for the current document when the
+  runtime is invalidated. Diagram visibility and member controls are
+  window-local presentation state.
   `mainEntries.ts`: entry points from metadata, not source text.
+- `diagramExport.ts`: snapshots visible diagram cards and routed paths in
+  canvas coordinates, including content outside the scroll viewport. The
+  export preview and files use the same native SVG. PNG rasterizes that SVG
+  with bounded dimensions and uses the existing browser download helper.
 - `projectBrowserIO.ts`: browser file/directory reads, downloads, links and
   clipboard; owns neither project nor runtime.
 - `projectFormat.ts`: validates unknown external payloads, resource/card data,

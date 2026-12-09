@@ -18,6 +18,7 @@
     "sourceFailed": "inf-schule could not transfer the project. Download the BlueK project file and open it in BlueK instead. Your current work has been kept."
   },
   "sidebar": {
+    "addInheritance": "Add inheritance",
     "newFile": "New File",
     "saveProject": "Save Project",
     "inheritance": "Inheritance",
@@ -114,6 +115,10 @@
     "programActive": "Program active"
   },
   "toolbar": {
+    "showAssociations": "Show associations",
+    "umlView": "UML",
+    "classCards": "Class cards",
+    "diagramView": "Diagram view",
     "newProject": "New",
     "audio": "Audio",
     "projectName": "Project name",
@@ -180,6 +185,24 @@
     "couldNotSetProperty": "Could not set property."
   },
   "diagram": {
+    "properties": "Properties",
+    "methods": "Methods",
+    "options": "Diagram options",
+    "showFunctions": "Show functions",
+    "detailLevel": "Attributes, methods, and functions",
+    "preview": "Preview",
+    "fullView": "Full view",
+    "sharePositions": "Share positions with class cards",
+    "memberLimit": "Preview rows per section",
+    "autoLayout": "Arrange diagram",
+    "showMoreProperties": "Show {0} more properties",
+    "showMoreMethods": "Show {0} more methods",
+    "showFewerProperties": "Show fewer properties",
+    "showFewerMethods": "Show fewer methods",
+    "umlHiddenClasses": "No classes are visible with the current filters.",
+    "umlNoClasses": "The project has no classes or interfaces to show.",
+    "umlStale": "Showing the last successful compilation. Compile again to update the diagram.",
+    "umlNeedsCompile": "Compile the project to see its UML diagram.",
     "nowSelectItsSuperclass": "Now select its superclass.",
     "selectASubclassThenItsSuperclass": "Select a subclass, then its superclass.",
     "rEADMEMdDescribeThisProject": "README.md — describe this project"
@@ -341,9 +364,25 @@
     "internetConnectionRequired": "(internet connection required).",
     "downloadZIP": "Download HTML version as ZIP"
   },
+  "diagramExport": {
+    "open": "Export diagram …",
+    "description": "Export the current diagram view as SVG or PNG.",
+    "title": "Export diagram",
+    "format": "Format",
+    "svg": "SVG (vector)",
+    "png": "PNG (image)",
+    "resolution": "Resolution",
+    "background": "Include background",
+    "relationships": "Include arrows",
+    "preview": "Preview",
+    "previewImage": "Diagram export preview",
+    "download": "Save {0}",
+    "empty": "There are no visible cards in this view. Compile the project for UML or switch to Class cards.",
+    "error": "The diagram could not be saved as PNG."
+  },
   "print": {
-    "open": "Print project …",
-    "description": "Preview the project for printing or saving as PDF.",
+    "open": "Print source code …",
+    "description": "Preview the source code for printing or saving as PDF.",
     "title": "Print preview",
     "print": "Print / Save as PDF",
     "files": "Project files",
@@ -449,7 +488,7 @@
     "sharedProjectCodeHint": "Enter the 12-character code, or paste the full link. Spaces and hyphens are ignored.",
     "saveInAccount": "Save in account",
     "privateSaveDescription": "Save the open project in your account.",
-    "otherFormats": "Other formats",
+    "exportFormats": "Export formats",
     "htmlFile": "Runnable webpage …",
     "shareForEditing": "Edit project",
     "shareForRunning": "Run program",

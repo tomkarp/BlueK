@@ -71,13 +71,13 @@ function classDoc(klass: ManifestClass, summary: string): BluePlayApiDoc {
   };
 }
 const manifest = metadata as SymbolManifest;
+export const bluePlayFunctions = order.BluePlayFunctions.map(name =>
+  manifest.functions.find(method => method.name === name)!,
+);
 export const bluePlayApiDocs: Record<string, BluePlayApiDoc> = Object.fromEntries([
   ['World.kt', classDoc(manifest.classes.find(klass => klass.name === 'World')!, 'A grid of cells containing actors and a background.')],
   ['Actor.kt', classDoc(manifest.classes.find(klass => klass.name === 'Actor')!, 'A figure with a position, heading and image.')],
   ['Image.kt', classDoc(manifest.classes.find(klass => klass.name === 'Image')!, 'A picture or drawing surface, measured in pixels.')],
   ['BluePlayFunctions.kt', { title: 'BluePlayFunctions API', summary: 'Functions for input, sound and simulation control.', sections: [{ title: 'Functions', members:
-    order.BluePlayFunctions.map(name => {
-      const method = manifest.functions.find(method => method.name === name)!;
-      return { signature: methodSignature(method), description: descriptions.BluePlayFunctions[name] };
-    }) }] }],
+    bluePlayFunctions.map(method => ({ signature: methodSignature(method), description: descriptions.BluePlayFunctions[method.name] })) }] }],
 ]);

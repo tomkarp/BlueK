@@ -74,9 +74,6 @@ export type CardPosition = { x: number; y: number };
 export type InheritanceEdge = {
   id: string;
   parentId: string;
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
+  path: string;
   zIndex: number;
 };

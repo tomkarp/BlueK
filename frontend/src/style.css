@@ -190,6 +190,16 @@ footer{flex:0 0 108px}
 .inspector .inspect-window h2:active{cursor:grabbing}
 .cards{min-height:100%;margin:0;display:block;position:relative}
 .classcard{touch-action:none;cursor:grab;width:210px;position:absolute}
+/* Absolute cards need their own trailing space in the scrollable area. */
+.canvas:not(:has(.game-stage)) .cards > .classcard:not(.hidden-test-card)::after {
+  content: "";
+  position: absolute;
+  left: 100%;
+  top: 100%;
+  width: 30px;
+  height: 30px;
+  pointer-events: none;
+}
 .classcard.uncompiled{background-image:none}
 .classcard .card-body{border-radius:0 0 10px 10px;flex:auto;min-height:0}
 .classcard.uncompiled .card-body{background:repeating-linear-gradient(135deg,#f5c889 0 13px,#858585 13px 17px,#f5c889 17px 30px)}
@@ -406,19 +416,21 @@ to{left:71%}
 .lower.codepad-collapsed .codepad-toggle:after{border-left:0;border-right:12px solid #aaa}
 .lower{grid-template-columns:minmax(90px, var(--bench-width,60%)) 14px minmax(90px, 1fr)}
 .inheritance-edge{pointer-events:none;width:100%;height:100%;position:absolute;inset:0;overflow:visible}
-.inheritance-edge line{stroke:#555;stroke-width:2px;fill:none;stroke-linecap:butt}
+.inheritance-edge .inheritance-shaft{stroke:#555;stroke-width:1.5px;fill:none;stroke-linecap:butt}
 .inheritance-edge marker{overflow:visible}
-.inheritance-edge path{fill:#faf9f4;stroke:#555;stroke-width:1.7px;stroke-linejoin:miter;transform-box:fill-box;transform-origin:100%;transform:scale(1.6)}
+.dark .inheritance-edge .inheritance-shaft{stroke:#d3d3d3}
+.dark .inheritance-edge marker path{stroke:#d3d3d3;fill:#252526}
+.inheritance-edge marker path{fill:#faf9f4;stroke:#555;stroke-width:1.7px;stroke-linejoin:miter;transform-box:fill-box;transform-origin:100%;transform:scale(1.15)}
 .cards{z-index:auto}
 .classcard.inheritance-selected{outline-offset:3px;outline:3px solid #168fbd}
 .inheritance-mode-hint{z-index:100;color:#075b70;text-align:center;pointer-events:none;background:#eefaff;border:1px solid #168fbd;border-radius:6px;max-width:calc(100% - 24px);padding:8px 12px;font-size:14px;font-weight:600;position:absolute;top:12px;left:50%;transform:translate(-50%);box-shadow:0 2px 8px #0002}
 .sidebar button.active-tool{background:#c9e5ed;border-color:#168fbd;box-shadow:0 0 0 1px #168fbd}
-.sidebar button:nth-of-type(3){padding:0;font-size:0;position:relative}
-.sidebar button:nth-of-type(3) .inheritance-icon{justify-content:center;align-items:center;display:flex;position:absolute;inset:0}
-.sidebar button:nth-of-type(3) .inheritance-icon svg{width:58px;height:28px;overflow:visible}
-.sidebar button:nth-of-type(3) .inheritance-icon line{stroke:#222;stroke-width:2px}
-.sidebar button:nth-of-type(3) .inheritance-icon path{fill:#fafafa;stroke:#222;stroke-width:2px;stroke-linejoin:miter}
-.sidebar button:nth-of-type(3).active-tool{background:#f1f1f1;border-color:#aaa;box-shadow:0 1px 2px #0002}
+.sidebar .inheritance-tool{padding:0;font-size:0;position:relative}
+.sidebar .inheritance-tool .inheritance-icon{justify-content:center;align-items:center;display:flex;position:absolute;inset:0}
+.sidebar .inheritance-tool .inheritance-icon svg{width:58px;height:28px;overflow:visible}
+.sidebar .inheritance-tool .inheritance-icon line{stroke:#222;stroke-width:2px}
+.sidebar .inheritance-tool .inheritance-icon path{fill:#fafafa;stroke:#222;stroke-width:2px;stroke-linejoin:miter}
+.sidebar .inheritance-tool.active-tool{background:#f1f1f1;border-color:#aaa;box-shadow:0 1px 2px #0002}
 .toolbar{background:#d7d9da;border-bottom:1px solid #aaa;align-items:center;gap:10px;height:58px;padding:8px 16px;display:flex;overflow:auto;position:relative;container-type:inline-size}
 .project-title{position:absolute;left:50%;transform:translateX(-50%);width:min(360px,32cqi);min-width:90px;max-width:360px;color:inherit;text-align:center;background:0 0;border:1px solid #0000;border-radius:5px;margin:0;padding:7px 10px;font:600 16px sans-serif}
 .project-title:hover,.project-title:focus{background:#fff;border-color:#aaa;outline:none}
@@ -440,8 +452,6 @@ to{left:71%}
 .toolbar .toolbar-icon-button svg path:last-child,.toolbar .toolbar-icon-button svg .toolbar-arrowhead{fill:currentColor;stroke:none}
 .toolbar .toolbar-icon-button.test-classes-button svg{stroke-width:2px}
 .toolbar .toolbar-icon-button.test-classes-button svg path,.toolbar .toolbar-icon-button.test-classes-button svg path:last-child{fill:none;stroke:currentColor}
-.toolbar .toolbar-icon-button:nth-child(2) svg{display:none}
-.toolbar .toolbar-icon-button:nth-child(2):before{content:"";background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23222' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='1' width='8' height='5' rx='1' fill='none'/%3E%3Crect x='8' y='18' width='8' height='5' rx='1' fill='none'/%3E%3Cpath d='M12 18V14'/%3E%3Cpath d='M9 14L12 8L15 14Z' fill='none'/%3E%3C/g%3E%3C/svg%3E") 50%/contain no-repeat;width:29px;height:29px;display:block}
 .toolbar .toolbar-icon-button.active{color:#075b70;background:linear-gradient(#dff7fc,#a8dce8)}
 .toolbar .media-tool-button{flex:0 0 46px;width:46px;padding:0}
 .toolbar .media-tool-button svg{fill:none;stroke:currentColor;stroke-width:1.7px;stroke-linecap:round;stroke-linejoin:round;width:27px;height:27px}
@@ -875,9 +885,8 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .dark .inspector .dialog-actions button{color:#d4d4d4}
 .dark .dialog-error{color:#f44747}
 .dark .dialog-warning{color:#e5b94a;background:#3a321f;border-color:#8f7220}
-.dark .sidebar button:nth-of-type(3) .inheritance-icon line{stroke:#d4d4d4}
-.dark .sidebar button:nth-of-type(3) .inheritance-icon path{fill:#2d2d30;stroke:#d4d4d4}
-.dark .toolbar .toolbar-icon-button:nth-child(2):before{filter:invert()}
+.dark .sidebar .inheritance-tool .inheritance-icon line{stroke:#d4d4d4}
+.dark .sidebar .inheritance-tool .inheritance-icon path{fill:#2d2d30;stroke:#d4d4d4}
 .dark button:hover:not(:disabled){color:#f3f3f3;background:#45454a;border-color:#707077}
 .dark button:active:not(:disabled){color:#fff;box-shadow:none;background:#242428;border-color:#0a9dcc}
 .dark .inspect-value .inspect-edit,.dark .inspect-value .inspect-edit:hover:not(:disabled),.dark .inspect-value .inspect-edit:active:not(:disabled){box-shadow:none;background:0 0;border:0}
@@ -906,12 +915,12 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .dark .blueplay-api-dialog>.dialog-actions{background:#202022;border-color:#3c3c3c}
 .sidebar{gap:14px;width:156px;padding:28px 16px 4px}
 .sidebar button{border-radius:5px;height:44px;padding:10px 4px;font-size:16px}
-.sidebar button:nth-of-type(3) .inheritance-icon svg{width:50px;height:24px}
+.sidebar .inheritance-tool .inheritance-icon svg{width:50px;height:24px}
 .toolbar{gap:8px;height:52px;padding:6px 14px}
 .toolbar button,.toolbar label{height:36px;padding:0 12px;font-size:12px}
 .toolbar .toolbar-icon-button,.toolbar .media-tool-button{flex-basis:40px;width:40px;padding:0}
 .toolbar .toolbar-icon-link{flex-basis:40px;width:40px;height:36px}
-.toolbar .toolbar-icon-button svg,.toolbar .toolbar-icon-button:nth-child(2):before,.toolbar .media-tool-button svg{width:24px;height:24px}
+.toolbar .toolbar-icon-button svg,.toolbar .media-tool-button svg{width:24px;height:24px}
 .toolbar-action-icon{width:22px;height:22px;font-size:20px}
 .toolbar-action-icon svg{width:22px;height:22px}
 .project-title{padding:6px 8px;font-size:14px}
@@ -1132,6 +1141,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .toolbar-dialog{max-width:calc(100vw - 32px);max-height:calc(100dvh - 32px);overflow:auto}
 .toolbar-dialog .share-link-option{white-space:normal}
 .save-export-dialog{flex-direction:column;width:min(760px,100vw - 32px);min-width:0;height:auto;max-height:calc(100dvh - 32px);display:flex;overflow:hidden}
+.save-export-dialog.diagram-export-dialog{width:min(920px,100vw - 32px)}
 .save-export-dialog>h3,.save-export-dialog>p,.save-export-dialog>.export-mode-switch,.save-export-dialog>.dialog-actions{flex:none}
 .save-export-dialog>.dialog-actions{border-top:1px solid #ccc;padding-top:12px}
 .export-dialog-content{scrollbar-gutter:stable;flex:0 auto;min-height:0;max-height:calc(100dvh - 190px);overflow:auto}
@@ -1229,3 +1239,158 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .dark .transfer-details{color:#bbb}
 .dark .share-action-section+.share-action-section{border-color:#555}
 .new-project-dialog h4{margin:12px 0 4px}
+
+.toolbar .diagram-view-button svg path:last-child,
+.toolbar .terminal-toolbar-button svg path:last-child { fill: none; stroke: currentColor; }
+.uml-status {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: fit-content;
+  max-width: calc(100% - 86px);
+  margin: 8px 8px 8px 70px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: #faf9f4;
+  font-size: .85rem;
+}
+.dark .uml-status { background: #303034; }
+.classcard.uml-file {
+  width: 244px;
+  height: auto;
+  touch-action: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  gap: 8px;
+  text-align: left;
+}
+.classcard.uml-file.uml-full {
+  width: max-content;
+  min-width: 244px;
+  max-width: min(720px, 80vw);
+}
+.uml-file article {
+  border: 1px solid #6c5135;
+  border-radius: 0;
+  background: #fff3da;
+  box-shadow: 1px 2px 3px #0002;
+}
+.uml-file.test-card article { border-color: #356035; background: #e7f2db; }
+.uml-file .uml-title, .uml-file .uml-member {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  box-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.uml-file .uml-title { padding: 6px 8px; text-align: center; cursor: grab; touch-action: none; }
+.uml-title small { display: block; height: auto; padding: 0; font-size: .75rem; }
+.uml-members {
+  --uml-row-height: 16px;
+  min-height: calc(var(--uml-row-height) + 1px);
+  max-height: calc(var(--uml-visible-rows) * var(--uml-row-height) + 1px);
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(max-content, 100%);
+  overflow: auto;
+  border-top: 1px solid #6c5135;
+}
+.uml-file .uml-member {
+  padding: 0 7px;
+  font: .75rem/var(--uml-row-height) monospace;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.uml-file .uml-member:hover, .uml-file .uml-member:focus-visible { background: #0001; }
+.uml-relations {
+  --uml-line: #4a4640;
+  --uml-background: #faf9f4;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+.dark .uml-relations { --uml-line: #d3d3d3; --uml-background: #252526; }
+.uml-relations path { stroke: var(--uml-line); fill: none; stroke-width: 1.5px; }
+.uml-relations .uml-triangle { fill: var(--uml-background); }
+.uml-relations .realization { stroke-dasharray: 6 4; }
+.uml-relations .association { stroke-width: 1.2px; }
+.uml-relations text {
+  text-anchor: middle;
+  fill: var(--uml-line);
+  stroke: var(--uml-background);
+  stroke-width: 4px;
+  paint-order: stroke;
+  font: 12px monospace;
+}
+
+
+.diagram-switch { display: flex; flex: none; }
+.toolbar .diagram-switch .diagram-view-button { border-radius: 6px 0 0 6px; }
+.toolbar .diagram-switch .diagram-options-button {
+  flex: 0 0 24px;
+  width: 24px;
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+.toolbar .diagram-options-button svg { width: 14px; height: 14px; }
+.diagram-options {
+  position: fixed;
+  inset: auto;
+  top: 52px;
+  right: 12px;
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  min-width: 230px;
+  max-width: calc(100vw - 24px);
+  border: 1px solid #92928f;
+  border-radius: 6px;
+  background: #faf9f4;
+  color: #242424;
+  box-shadow: 0 4px 14px #0003;
+}
+.toolbar .diagram-options label {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 7px;
+  height: auto;
+  padding: 5px 0;
+  white-space: normal;
+  background: none;
+  border: 0;
+  color: inherit;
+  box-shadow: none;
+}
+.toolbar .diagram-options label input { opacity: 1; position: static; inset: auto; width: auto; height: auto; margin: 0; }
+.toolbar .diagram-options .diagram-limit input { width: 4.5em; }
+.dark .diagram-options { color-scheme: dark; }
+.diagram-options fieldset { margin: 6px 0; padding: 5px 0; border: 0; border-block: 1px solid #8886; }
+.diagram-detail-options { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.diagram-options .diagram-limit { justify-content: space-between; }
+.diagram-layout-actions { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.dark .diagram-options { background: #303034; color: #eee; border-color: #626268; }
+.dark .diagram-layout-actions button { background: #404047; border-color: #626268; color: inherit; }
+.uml-file .uml-functions { background: #edf0f2; border: 1px dashed #626a73; }
+.uml-file .uml-functions .uml-members { border-color: #949ca5; }
+.uml-member-disclosures { display: flex; border-top: 1px solid #6c513533; }
+.uml-member-disclosure {
+  padding: 1px 7px;
+  border: 0;
+  background: #00000008;
+  color: inherit;
+  font-size: .73rem;
+  text-align: left;
+  cursor: pointer;
+}
+.uml-member-disclosure:hover, .uml-member-disclosure:focus-visible { background: #0001; }

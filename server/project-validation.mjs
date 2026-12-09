@@ -20,6 +20,7 @@ function validProject(value) {
       "files",
       "resources",
       "cardPositions",
+      "umlCardPositions",
       "readme",
       "projectName",
       "defaultTestClass",
@@ -64,17 +65,13 @@ function validProject(value) {
         ) &&
         new Set(value.resources.map((resource) => resource.path)).size ===
           value.resources.length)) &&
-    (value.cardPositions === undefined ||
-      (record(value.cardPositions) &&
-        Object.entries(value.cardPositions).every(
-          ([name, pos]) =>
-            fileName(name) &&
-            keys(pos, ["x", "y"]) &&
-            Number.isFinite(pos.x) &&
-            Number.isFinite(pos.y) &&
-            pos.x >= 0 &&
-            pos.y >= 0,
-        ))) &&
+    [value.cardPositions, value.umlCardPositions].every(positions =>
+      positions === undefined ||
+      (record(positions) && Object.entries(positions).every(([name, pos]) =>
+        fileName(name) && keys(pos, ["x", "y"]) &&
+        Number.isFinite(pos.x) && Number.isFinite(pos.y) && pos.x >= 0 && pos.y >= 0,
+      ))
+    ) &&
     ["readme", "projectName", "defaultTestClass"].every((key) =>
       optionalText(value, key),
     ) &&

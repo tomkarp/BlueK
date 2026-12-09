@@ -20,14 +20,35 @@
     terminalOpen: boolean;
     terminalSplit: boolean;
     activeWindow: ActiveWindow;
+    diagramView: "cards" | "uml";
+    toggleDiagramView: () => void;
     showInheritance: boolean;
+    showAssociations: boolean;
+    showFunctions: boolean;
+    umlFullMembers: boolean;
+    umlMemberLimit: number;
+    autoLayout: () => void;
+    setSharedDiagramPositions: (shared: boolean) => void;
+    sharedDiagramPositions: boolean;
+    canAutoLayout: boolean;
     showTestClasses: boolean;
     hasTestClasses: boolean;
-    toggleInheritance: () => void;
     toggleTestClasses: () => void;
     commitProjectName: (event: KeyboardEvent) => void;
   }
 
+
+  const diagramOptionsId = $props.id();
+  let optionTrigger: HTMLButtonElement;
+  let optionsPosition = $state({ top: 52, right: 12 });
+
+  function positionOptions() {
+    const trigger = optionTrigger.getBoundingClientRect();
+    optionsPosition = {
+      top: trigger.bottom,
+      right: Math.max(12, Math.min(window.innerWidth - 254, window.innerWidth - trigger.right)),
+    };
+  }
   let {
     cloudAvailable = false,
     openCloud = () => {},
@@ -43,10 +64,19 @@
     terminalOpen = $bindable(),
     terminalSplit = $bindable(),
     activeWindow = $bindable(),
-    showInheritance,
+    diagramView,
+    toggleDiagramView,
+    showInheritance = $bindable(),
+    showAssociations = $bindable(),
+    showFunctions = $bindable(),
+    umlFullMembers = $bindable(),
+    umlMemberLimit = $bindable(),
+    autoLayout,
+    setSharedDiagramPositions,
+    sharedDiagramPositions,
+    canAutoLayout,
     showTestClasses,
     hasTestClasses,
-    toggleInheritance,
     toggleTestClasses,
     commitProjectName,
   }: Props = $props();
@@ -139,53 +169,69 @@
     onkeydown={commitProjectName}
   />
   <div class="toolbar-options">
-    <button
-      class:active={terminalOpen}
-      class="toolbar-icon-button"
-      onclick={() => {
-        terminalOpen = !terminalOpen;
-        if (terminalOpen) activeWindow = "terminal";
-        if (!terminalOpen) terminalSplit = false;
-      }}
-      aria-label={terminalOpen
-        ? t("ui.toolbar.hideTerminal")
-        : t("ui.toolbar.showTerminal")}
-      title={terminalOpen
-        ? t("ui.toolbar.hideTerminal")
-        : t("ui.toolbar.showTerminal")}
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true"
-        ><rect x="2.5" y="3" width="19" height="18" rx="2" /><path
-          d="M6 9l3 3-3 3M11 15h5"
-        /></svg
+    <div class="diagram-switch">
+      <button
+        class:active={diagramView === "uml"}
+        class="toolbar-icon-button diagram-view-button"
+        onclick={toggleDiagramView}
+        aria-pressed={diagramView === "uml"}
+        aria-label={t("ui.toolbar.diagramView")}
+        title={`${t("ui.toolbar.diagramView")} · ${t(diagramView === "uml" ? "ui.toolbar.umlView" : "ui.toolbar.classCards")}`}
       >
-    </button>
-    <button
-      class:active={showInheritance}
-      class="toolbar-icon-button"
-      onclick={toggleInheritance}
-      aria-label={showInheritance
-        ? t("ui.toolbar.hideInheritanceArrows")
-        : t("ui.toolbar.showInheritanceArrows")}
-      title={showInheritance
-        ? t("ui.toolbar.hideInheritanceArrows")
-        : t("ui.toolbar.showInheritanceArrows")}
-    >
-      <svg viewBox="0 0 32 24" aria-hidden="true"
-        ><rect x="2" y="2" width="11" height="6" rx="1" /><rect
-          x="19"
-          y="16"
-          width="11"
-          height="6"
-          rx="1"
-        /><path d="M24.5 16L8 8" /><path
-          class="toolbar-arrowhead"
-          d="M5.5 7.5L10 5.5 9 10z"
-        /></svg
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="7" y="2.5" width="10" height="6" rx="1" />
+          <rect x="3" y="16" width="7" height="5.5" rx="1" />
+          <rect x="14" y="16" width="7" height="5.5" rx="1" />
+          <path d="M12 8.5v4H6.5V16m5.5-3.5h5.5V16" />
+        </svg>
+      </button>
+      <button type="button" class="toolbar-icon-button diagram-options-button"
+        bind:this={optionTrigger}
+        aria-label={t("ui.diagram.options")}
+        title={t("ui.diagram.options")}
+        popovertarget={diagramOptionsId}
       >
-    </button>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4Z" /></svg>
+      </button>
+    </div>
+    <div id={diagramOptionsId} popover class="diagram-options"
+      style:top={`${optionsPosition.top}px`}
+      style:right={`${optionsPosition.right}px`}
+      onbeforetoggle={(event) => { if (event.newState === "open") positionOptions(); }}
+    >
+      <label><input type="checkbox" bind:checked={showInheritance} /> {t("ui.toolbar.showInheritanceArrows")}</label>
+      {#if diagramView === "uml"}
+        <label><input type="checkbox" bind:checked={showAssociations} /> {t("ui.toolbar.showAssociations")}</label>
+        <label><input type="checkbox" bind:checked={showFunctions} /> {t("ui.diagram.showFunctions")}</label>
+        <fieldset>
+          <legend>{t("ui.diagram.detailLevel")}</legend>
+          <div class="diagram-detail-options">
+            <label><input type="radio" bind:group={umlFullMembers} value={false} /> {t("ui.diagram.preview")}</label>
+            <label><input type="radio" bind:group={umlFullMembers} value={true} /> {t("ui.diagram.fullView")}</label>
+          </div>
+          <label class="diagram-limit">
+            {t("ui.diagram.memberLimit")}
+            <input type="number" min="1" max="100" step="1" value={umlMemberLimit}
+              disabled={umlFullMembers}
+              onchange={(event) => {
+                const value = event.currentTarget.valueAsNumber;
+                umlMemberLimit = Number.isFinite(value) ? Math.min(100, Math.max(1, Math.round(value))) : 3;
+                event.currentTarget.value = String(umlMemberLimit);
+              }}
+            />
+          </label>
+        </fieldset>
+        <label><input type="checkbox" checked={sharedDiagramPositions}
+          onchange={(event) => setSharedDiagramPositions(event.currentTarget.checked)}
+        /> {t("ui.diagram.sharePositions")}</label>
+      {/if}
+      <div class="diagram-layout-actions">
+        <button type="button" disabled={!canAutoLayout} popovertarget={diagramOptionsId}
+          popovertargetaction="hide" onclick={autoLayout}>{t("ui.diagram.autoLayout")}</button>
+      </div>
+    </div>
     <button
-      class:active={showTestClasses}
+      class:active={hasTestClasses && showTestClasses}
       class="toolbar-icon-button test-classes-button"
       onclick={toggleTestClasses}
       disabled={!hasTestClasses}
@@ -204,6 +250,27 @@
       </svg>
     </button>
   </div>
+  <button
+    class:active={terminalOpen}
+    class="toolbar-icon-button terminal-toolbar-button"
+    onclick={() => {
+      terminalOpen = !terminalOpen;
+      if (terminalOpen) activeWindow = "terminal";
+      if (!terminalOpen) terminalSplit = false;
+    }}
+    aria-label={terminalOpen
+      ? t("ui.toolbar.hideTerminal")
+      : t("ui.toolbar.showTerminal")}
+    title={terminalOpen
+      ? t("ui.toolbar.hideTerminal")
+      : t("ui.toolbar.showTerminal")}
+  >
+    <svg viewBox="0 0 24 24" aria-hidden="true"
+      ><rect x="2.5" y="3" width="19" height="18" rx="2" /><path
+        d="M6 9l3 3-3 3M11 15h5"
+      /></svg
+    >
+  </button>
   {#if cloudAvailable}<div class="toolbar-account">
       <button
         class="toolbar-main-action toolbar-account-button"

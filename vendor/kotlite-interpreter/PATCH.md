@@ -24,6 +24,11 @@ browser-session fixes without replacing Kotlite with a separate interpreter.
 
 ## Changes
 
+- The parser retains whether `public` was written on functions, properties,
+  and primary-constructor properties. This source metadata lets the BlueK UML
+  view distinguish explicit and implicit public visibility. Effective access
+  checks remain the same.
+
 Expose analyzer-resolved class targets and the source position of each class
 name token on AST nodes. BlueK uses these positions for a class rename that
 updates type references and constructor calls without rewriting same-named

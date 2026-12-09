@@ -18,6 +18,7 @@
     "sourceFailed": "inf-schule konnte das Projekt nicht übergeben. Lade stattdessen die BlueK-Projektdatei herunter und öffne sie in BlueK. Deine aktuelle Arbeit bleibt erhalten."
   },
   "sidebar": {
+    "addInheritance": "Vererbung hinzufügen",
     "newFile": "Neue Datei",
     "saveProject": "Projekt speichern",
     "inheritance": "Vererbung",
@@ -114,6 +115,10 @@
     "programActive": "Programm aktiv"
   },
   "toolbar": {
+    "showAssociations": "Assoziationen anzeigen",
+    "umlView": "UML",
+    "classCards": "Klassenkarten",
+    "diagramView": "Diagrammansicht",
     "newProject": "Neu",
     "audio": "Audio",
     "projectName": "Projektname",
@@ -180,6 +185,24 @@
     "couldNotSetProperty": "Das Attribut konnte nicht geändert werden."
   },
   "diagram": {
+    "properties": "Attribute",
+    "methods": "Methoden",
+    "options": "Ansichtsoptionen",
+    "showFunctions": "Funktionen anzeigen",
+    "detailLevel": "Attribute, Methoden und Funktionen",
+    "preview": "Vorschau",
+    "fullView": "Volle Ansicht",
+    "sharePositions": "Positionen mit Klassenkarten teilen",
+    "memberLimit": "Vorschauzeilen pro Bereich",
+    "autoLayout": "Diagramm automatisch anordnen",
+    "showMoreProperties": "{0} weitere Attribute anzeigen",
+    "showMoreMethods": "{0} weitere Methoden anzeigen",
+    "showFewerProperties": "Weniger Attribute anzeigen",
+    "showFewerMethods": "Weniger Methoden anzeigen",
+    "umlHiddenClasses": "Mit den aktuellen Filtern sind keine Klassen sichtbar.",
+    "umlNoClasses": "Das Projekt enthält keine Klassen oder Interfaces für das Diagramm.",
+    "umlStale": "Das Diagramm zeigt den Stand der letzten erfolgreichen Kompilierung. Kompiliere erneut, um es zu aktualisieren.",
+    "umlNeedsCompile": "Kompiliere das Projekt, um das UML-Diagramm zu sehen.",
     "nowSelectItsSuperclass": "Wähle jetzt ihre Oberklasse.",
     "selectASubclassThenItsSuperclass": "Wähle eine Unterklasse, dann ihre Oberklasse.",
     "rEADMEMdDescribeThisProject": "README.md — Projekt beschreiben"
@@ -341,9 +364,25 @@
     "internetConnectionRequired": "(Internetverbindung erforderlich).",
     "downloadZIP": "HTML-Version als ZIP herunterladen"
   },
+  "diagramExport": {
+    "open": "Diagramm exportieren …",
+    "description": "Die aktuelle Diagrammansicht als SVG oder PNG exportieren.",
+    "title": "Diagramm exportieren",
+    "format": "Format",
+    "svg": "SVG (Vektorgrafik)",
+    "png": "PNG (Bild)",
+    "resolution": "Auflösung",
+    "background": "Hintergrund einschließen",
+    "relationships": "Pfeile einschließen",
+    "preview": "Vorschau",
+    "previewImage": "Vorschau des Diagrammexports",
+    "download": "{0} speichern",
+    "empty": "In dieser Ansicht sind keine Karten sichtbar. Kompiliere das Projekt für die UML-Ansicht oder wechsle zur Klassenkartenansicht.",
+    "error": "Das Diagramm konnte nicht als PNG gespeichert werden."
+  },
   "print": {
-    "open": "Projekt drucken …",
-    "description": "Das Projekt zum Drucken oder Speichern als PDF ansehen.",
+    "open": "Quellcode drucken …",
+    "description": "Den Quellcode zum Drucken oder Speichern als PDF ansehen.",
     "title": "Druckvorschau",
     "print": "Drucken / als PDF speichern",
     "files": "Projektdateien",
@@ -449,7 +488,7 @@
     "sharedProjectCodeHint": "Gib die 12-stellige Kennung ein oder füge den ganzen Link ein. Leerzeichen und Bindestriche werden ignoriert.",
     "saveInAccount": "Im Konto speichern",
     "privateSaveDescription": "Speichere das geöffnete Projekt in deinem Konto.",
-    "otherFormats": "Weitere Formate",
+    "exportFormats": "Exportformate",
     "htmlFile": "Ausführbare Webseite …",
     "shareForEditing": "Projekt bearbeiten",
     "shareForRunning": "Programm ausführen",

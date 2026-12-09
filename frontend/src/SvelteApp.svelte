@@ -20,6 +20,7 @@
   import BluePlayApiDialog from "./components/BluePlayApiDialog.svelte";
   import NewClassDialog from "./components/NewClassDialog.svelte";
   import ObjectContextMenu from "./components/ObjectContextMenu.svelte";
+  import type { DiagramExport } from "./diagramExport";
   import ProjectPrintDialog from "./components/ProjectPrintDialog.svelte";
   import ProjectTransferDialogs from "./components/ProjectTransferDialogs.svelte";
   import MediaDialogs from "./components/MediaDialogs.svelte";
@@ -252,6 +253,7 @@
       window.removeEventListener("keydown", captureShortcut, true);
     };
   });
+  let classDiagram = $state<{ autoLayout: () => void; captureExport: () => DiagramExport | undefined }>();
   let printOpen = $state(false);
   let printReturnDialog: typeof project.toolbarDialog = null;
   const canPrint = $derived(Boolean(project.files.length || project.readme.trim() || project.resources.length));
@@ -584,10 +586,19 @@
     bind:terminalOpen={terminal.terminalOpen}
     bind:terminalSplit={terminal.terminalSplit}
     bind:activeWindow={ui.activeWindow}
-    showInheritance={project.showInheritance}
+    diagramView={project.diagramView}
+    toggleDiagramView={project.toggleDiagramView}
+    bind:showInheritance={project.showInheritance}
+    bind:showAssociations={project.showAssociations}
+    bind:showFunctions={project.showFunctions}
+    bind:umlFullMembers={project.umlFullMembers}
+    bind:umlMemberLimit={project.umlMemberLimit}
+    autoLayout={() => classDiagram?.autoLayout()}
+    setSharedDiagramPositions={project.setSharedDiagramPositions}
+    sharedDiagramPositions={project.umlCardPositions === undefined}
+    canAutoLayout={project.displayFiles.length > 0 && (project.diagramView === "cards" || session.classes.length > 0)}
     showTestClasses={project.showTestClasses}
     hasTestClasses={testFileIds.length > 0}
-    toggleInheritance={project.toggleInheritance}
     toggleTestClasses={project.toggleTestClasses}
     commitProjectName={project.commitProjectName}
   />
@@ -596,6 +607,7 @@
       bind:newClassOpen={project.newClassOpen}
       bind:newClassName={project.newClassName}
       bind:newClassType={project.newClassType}
+      inheritanceAvailable={project.diagramView === "cards" || session.classes.length > 0}
       bind:inheritanceMode={project.inheritanceMode}
       bind:inheritanceSelection={project.inheritanceSelection}
       bind:status={ui.status}
@@ -628,6 +640,17 @@
     >
       <div class="panels">
         <ClassDiagram
+          bind:this={classDiagram}
+          showFunctions={project.showFunctions}
+          umlFullMembers={project.umlFullMembers}
+          umlMemberLimit={project.umlMemberLimit}
+          applyAutoLayout={project.applyAutoLayout}
+          diagramView={project.diagramView}
+          showAssociations={project.showAssociations}
+          classes={session.classes}
+          compiledCurrent={session.runtime.phase === "ready" || session.classes.length > 0}
+          documentVersion={project.documentVersion}
+          revealPosition={(fileName, line, column) => editor.revealPosition(fileName, line, column, false, true)}
           {testFileIds}
           showTestClasses={project.showTestClasses}
           inheritanceMode={project.inheritanceMode}
@@ -979,6 +1002,8 @@
     />
   {/if}
   <ProjectTransferDialogs
+    captureDiagramExport={() => classDiagram?.captureExport()}
+    projectName={project.projectName}
     {openPrint}
     {canPrint}
     {cloud}
@@ -1028,6 +1053,9 @@
     libraryId={project.library?.id || ""}
   />
   <SettingsDialogs
+    bind:showAssociations={project.showAssociations}
+    showInheritance={project.showInheritance}
+    toggleInheritance={project.toggleInheritance}
     openFeedback={() => {
       ui.shortcutsHelpOpen = false;
       feedback.show();

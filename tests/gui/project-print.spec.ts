@@ -30,7 +30,7 @@ test("GUI-167 prints the current project files in the chosen order", async ({ pa
   await page.keyboard.insertText('fun hello() = "unsaved"');
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await page.getByRole("button", { name: /Print project/ }).click();
+  await page.getByRole("button", { name: /Print source code/ }).click();
   const preview = page.getByRole("dialog", { name: "Print preview" });
   const paper = preview.locator(".project-print-paper");
   const headings = paper.locator(".print-source h2");
@@ -88,7 +88,7 @@ test("GUI-167 prints the current project files in the chosen order", async ({ pa
   await page.emulateMedia({ media: null });
   await page.keyboard.press("Escape");
   await expect(preview).toBeHidden();
-  await expect(page.getByRole("button", { name: /Print project/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Print source code/ })).toBeVisible();
 
   await page.keyboard.press("Escape");
   await editor.click();
@@ -96,5 +96,5 @@ test("GUI-167 prints the current project files in the chosen order", async ({ pa
   await expect(preview).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(preview).toBeHidden();
-  await expect(page.getByRole("button", { name: /Print project/ })).toBeHidden();
+  await expect(page.getByRole("button", { name: /Print source code/ })).toBeHidden();
 });

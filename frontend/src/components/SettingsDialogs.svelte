@@ -14,6 +14,9 @@
     settingsNotice: boolean;
     shortcutsHelpOpen: boolean;
     darkMode: boolean;
+    showAssociations: boolean;
+    showInheritance: boolean;
+    toggleInheritance: () => void;
     setDarkMode: (enabled: boolean) => void;
     editorFontSize: number;
     setEditorFontSize: (size: number) => void;
@@ -42,6 +45,9 @@
     settingsNotice = $bindable(),
     shortcutsHelpOpen = $bindable(),
     darkMode,
+    showAssociations = $bindable(),
+    showInheritance,
+    toggleInheritance,
     setDarkMode,
     editorFontSize,
     setEditorFontSize,
@@ -105,6 +111,14 @@
             checked={darkMode}
             onchange={(event) => setDarkMode(event.currentTarget.checked)}
           />
+        </label>
+        <label class="settings-field settings-toggle">
+          <span>{t("ui.toolbar.showInheritanceArrows")}</span>
+          <input type="checkbox" checked={showInheritance} onchange={toggleInheritance} />
+        </label>
+        <label class="settings-field settings-toggle">
+          <span>{t("ui.toolbar.showAssociations")}</span>
+          <input type="checkbox" bind:checked={showAssociations} />
         </label>
       </section>
       <section class="settings-section" aria-labelledby="settings-editor-title">

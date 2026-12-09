@@ -13,6 +13,129 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Diagram export — 2026-12-09
+
+- GUI-171: The export and source-print tests passed in Chromium and WebKit.
+  The export test checks compact cards, the empty UML state, offscreen UML
+  cards, inheritance and associations, escaped signatures, background and
+  arrow toggles, and the downloaded SVG and PNG contents. The final Chromium
+  run also passed all seven UML regressions. Typecheck and i18n checks passed.
+- Visually inspected the German Save dialog and both diagram previews on
+  BluePlay in Chromium. Checked SVG, transparent PNG, and the narrow dialog
+  at 535 CSS pixels. Adjusted checkbox alignment and grouped the actions
+  in the dialog footer, then inspected the new layout.
+
+### UML diagram — 2026-12-08
+
+- GUI-170: The toolbar switches between class cards and the compiled UML view.
+  UML shows declared properties and methods, inheritance, interface
+  implementations and named property associations. The views share card
+  positions, and UML shows the last compiled diagram after source errors.
+  Double-clicking an up-to-date member jumps to its declaration. Chromium and
+  WebKit passed the focused UML and toolbar checks, including association
+  visibility, drag geometry, shared positions and the editor jump. The first
+  run exposed the missing cursor movement. Screenshot review caught a hidden
+  Compile label caused by the old position-based CSS selector. Both were fixed.
+  Firefox could not start because its Playwright profile was unavailable.
+  User visual acceptance is pending.
+- GUI-170 BluePlay follow-up: Chromium passed both UML cases after adding
+  World, Actor and Image to the projection. The new case verifies inheritance
+  and a property association to library classes and opens the World API help.
+  Typecheck passed.
+- GUI-170 visual iteration: reviewed both views in the built-in browser with
+  the BluePlay dog template, an order and interface example, and an animal
+  hierarchy with a top-level entry point. The first BluePlay rendering
+  overlapped class rows. Wider UML cards now keep signatures on one line
+  and provide separately scrollable property and method sections. Visibility
+  markers follow the written modifier, Unit return types and the BluePlay
+  stereotype are hidden, and association paths are straight or angular.
+  Reviewed the final layouts and horizontal canvas scrolling in BluePlay.
+  Chromium passed both UML cases and GUI-58 (3/3); WebKit passed both UML
+  cases (2/2). Kotlite build, Svelte build, typecheck and Runes check passed.
+- GUI-170 toolbar follow-up: the icon switches directly between class cards
+  and UML, the terminal icon is last, and arrow visibility is controlled in
+  General settings. Both UML tests and the toolbar and settings regressions
+  passed in Chromium (4/4). Typecheck passed.
+- GUI-72 follow-up: Chromium passed the assertion that the test-class toggle
+  is disabled and has no active styling in a project without test classes.
+- GUI-170 corner styling: both Chromium UML tests passed, including an
+  assertion that UML cards have square corners.
+- GUI-170 inheritance tool: the sidebar button is visible in both views.
+  Chromium passed all four focused cases, including selecting the subclass
+  and superclass in UML, updating Kotlin, and drawing the arrow after a
+  successful compile. Typecheck and i18n passed.
+- GUI-170 default visibility: all three Chromium UML tests passed. The
+  settings default to inheritance arrows on and associations off, and enabling
+  associations displays them for project and BluePlay classes.
+- GUI-170 function cards: Chromium and WebKit each passed all three UML cases. The BluePlay
+  case verifies that Main and BluePlayFunctions start collapsed, expand to
+  signature lists, and navigate to source and API help respectively.
+  Typecheck, i18n and the BluePlay API smoke passed.
+- GUI-170 diagram options and temporary layout: the split toolbar control
+  exposes relation, member preview, and function-card visibility options.
+  The built-in browser review used BluePlay and a separate model with both
+  arrows blocked by a third class. It verified visible checkbox states,
+  visually distinct function cards, routed detours, and restoration of manual
+  positions by switching views. Chromium passed all six focused regressions,
+  including zero card overlaps after arranging the fixture and a downloaded
+  project retaining the original positions. WebKit passed all four UML cases.
+  The first export assertion used
+  an obsolete button label and timed out; the corrected run passed.
+  Typecheck, i18n, and the Svelte build passed.
+- GUI-170 separate layouts: the built-in browser checked a legacy BluePlay
+  project with saved compact positions. UML generated a standard layout,
+  retained a dragged position across view switches and refresh, saved an
+  explicit auto-layout, and reset to the standard layout. Compact positions
+  stayed independent. In both views the final layout removes the extra top
+  offset and keeps function cards below the classes. Chromium passed six
+  focused cases and WebKit passed all five UML cases. The project-format and
+  share-server checks covered round-trip persistence and invalid positions.
+  Typecheck, i18n, Svelte Runes, drafts and BlueJ export checks passed.
+- GUI-170 compact card drag after auto-layout: all six Chromium UML cases
+  passed, including switching views and exporting the manually moved compact
+  card with its new position. The untouched compact cards and UML layout
+  retain their saved coordinates. Typecheck passed.
+- GUI-170 compact auto-layout persistence: all six Chromium UML cases passed.
+  The focused case checks that automatic positions survive switching to UML
+  and back, that later manual moves still save, and that project export
+  keeps both position maps independent. Typecheck passed.
+- GUI-170 (2026-12-09): Chromium and WebKit each passed all six UML cases.
+  The tests cover independent wheel scrolling in the compact member preview,
+  section expansion, saved auto-layout, and reset to the compact positions
+  for both classes and functions. Typecheck passed. Firefox could not start
+  because it did not recognize the temporary Playwright profile directory.
+- GUI-170 (2026-12-09): All six Chromium UML cases passed after keeping
+  both member compartments visible. The tests check the height of empty
+  compartments for classes with attributes only and with no members.
+- GUI-170 (2026-12-09): All six Chromium UML cases passed with function
+  lists open by default. The BluePlay case checks the default three rows,
+  a two-row preview, and expansion through the show-all setting.
+- GUI-170 (2026-12-09): The show-all checkbox names functions explicitly in
+  German and English. The repeated preview heading was removed. GUI selectors were
+  updated for the new label. The browser suite was not rerun for this text change.
+- GUI-170 (2026-12-09): All six UML cases passed in both Chromium and WebKit.
+  They cover dragging with shared or independent positions, automatic
+  separation through UML auto-layout, recoupling, export, and a long method
+  signature fitting after switching to Full view. Typecheck, localization,
+  and project-format checks passed, including an empty independent layout.
+  Visually compared Preview and Full view on BluePlay. Existing coordinates
+  can cause overlap after switching. Auto-layout spaced the wider cards and
+  kept the long signatures readable in the inspected example.
+- GUI-170 (2026-12-09): The focused Chromium test passed with at least
+  28 pixels of space past the right and bottom card edges at maximum
+  scroll in both diagram views. The initial 29-pixel assertion was one
+  pixel too strict for the compact card border.
+- GUI-170 (2026-12-09): Recoupling from UML now copies the current UML
+  coordinates into the class-card position map. The focused Chromium test
+  confirms the cards do not jump back to stale compact positions.
+- The Kotlite and Svelte builds, typecheck, i18n, Svelte Runes, and all 47
+  interface cases passed. The affected Debugger and BluePlay GUI checks passed
+  in Chromium (19/19). The runtime-state smoke stops at an obsolete
+  file-classification expectation that also disagrees with the checked-in base
+  bundle. With that expectation updated for diagnosis, the same native
+  scheduler assertion failed with both bundles. The workspace smoke cannot
+  resolve the Vite virtual project-templates module in its standalone bundler.
+
 ### Desktop zoom — 2026-12-08
 
 - GUI-169: Cmd/Ctrl plus and minus zoom the current IDE window. Cmd/Ctrl + 0

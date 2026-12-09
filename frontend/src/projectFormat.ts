@@ -18,6 +18,7 @@ export type SavedProject = {
   files: SavedProjectFile[];
   resources?: ProjectResource[];
   cardPositions?: Record<string, ProjectCardPosition>;
+  umlCardPositions?: Record<string, ProjectCardPosition>;
   /** The project description (README.md); absent while nobody wrote one. */
   readme?: string;
   /** Optional project title. */
@@ -31,6 +32,7 @@ export type ProjectModel = {
   library?: ProjectLibrary;
   resources: ProjectResource[];
   cardPositions: Record<string, ProjectCardPosition>;
+  umlCardPositions?: Record<string, ProjectCardPosition>;
   readme: string;
   projectName?: string;
   defaultTestClass?: string;
@@ -128,6 +130,7 @@ export function parseProject(value: unknown): SavedProject {
     files: validateFiles(value.files),
     resources: validateResources(value.resources),
     cardPositions: validateCardPositions(value.cardPositions),
+    umlCardPositions: validateCardPositions(value.umlCardPositions),
     readme: validateReadme(value.readme),
     projectName: validateProjectName(value.projectName),
     defaultTestClass: validateDefaultTestClass(value.defaultTestClass),
@@ -143,8 +146,14 @@ export function createProjectPayload(
   readme = "",
   projectName = "",
   defaultTestClass = "",
+  umlCardPositions?: Record<string, ProjectCardPosition>,
 ): SavedProject {
   const positionedFiles = [...files, ...additionalCardFiles];
+  const positionsByFile = (positions: Record<string, ProjectCardPosition>) => Object.fromEntries(
+    positionedFiles.filter(file => !file.testTarget && positions[file.id])
+      .map(file => [file.fileName, positions[file.id]]),
+  );
+  const uml = umlCardPositions && positionsByFile(umlCardPositions);
   return {
     format: "bluek-project",
     version: 1,
@@ -161,11 +170,8 @@ export function createProjectPayload(
       ...(file.isTestClass ? { isTestClass: true } : {}),
     })),
     resources: resources.map(({ path, data }) => ({ path, data })),
-    cardPositions: Object.fromEntries(
-      positionedFiles
-        .filter((file) => !file.testTarget && cardPositions[file.id])
-        .map((file) => [file.fileName, cardPositions[file.id]]),
-    ),
+    cardPositions: positionsByFile(cardPositions),
+    ...(uml ? { umlCardPositions: uml } : {}),
   };
 }
 
@@ -184,13 +190,30 @@ export function projectModelFromPayload(
     ...(file.testTarget ? { testTarget: file.testTarget } : {}),
     ...(file.isTestClass ? { isTestClass: true } : {}),
   } satisfies ProjectFile));
-  const positions = payload.cardPositions ?? {};
   const bluePlayLibraryNames = new Set([
     "BluePlayFunctions.kt",
     "World.kt",
     "Actor.kt",
     "Image.kt",
   ]);
+  const positionsById = (positions: Record<string, ProjectCardPosition> = {}) => Object.fromEntries(
+    files
+      .filter((file) => !file.testTarget && positions[file.fileName])
+      .map((file) => [
+        payload.library?.id === "blueplay" && bluePlayLibraryNames.has(file.fileName)
+          ? `blueplay-library-${file.fileName}`
+          : file.id,
+        positions[file.fileName],
+      ])
+      .concat(
+        payload.library?.id === "blueplay"
+          ? Array.from(bluePlayLibraryNames)
+              .filter((fileName) => positions[fileName])
+              .map((fileName) => [`blueplay-library-${fileName}`, positions[fileName]] as const)
+          : [],
+      ),
+  );
+  const uml = payload.umlCardPositions && positionsById(payload.umlCardPositions);
   return {
     files,
     library: payload.library,
@@ -198,22 +221,7 @@ export function projectModelFromPayload(
     readme: payload.readme ?? "",
     projectName: payload.projectName,
     defaultTestClass: payload.defaultTestClass,
-    cardPositions: Object.fromEntries(
-      files
-        .filter((file) => !file.testTarget && positions[file.fileName])
-        .map((file) => [
-          payload.library?.id === "blueplay" && bluePlayLibraryNames.has(file.fileName)
-            ? `blueplay-library-${file.fileName}`
-            : file.id,
-          positions[file.fileName],
-        ])
-        .concat(
-          payload.library?.id === "blueplay"
-            ? Array.from(bluePlayLibraryNames)
-                .filter((fileName) => positions[fileName])
-                .map((fileName) => [`blueplay-library-${fileName}`, positions[fileName]] as const)
-            : [],
-        ),
-    ),
+    cardPositions: positionsById(payload.cardPositions),
+    umlCardPositions: uml,
   };
 }

@@ -3939,7 +3939,14 @@ test("GUI-72 the toolbar switches to icon-only mode by its own width, not the wi
   await page.getByLabel("Split terminal to the right").click();
   await expect(label).toBeVisible();
   await expect(page.getByLabel("Hide terminal", { exact: true })).toBeVisible();
-  await expect(page.getByLabel(/inheritance arrows/)).toBeVisible();
+  const diagramView = page.getByRole("button", { name: "Diagram view", exact: true });
+  await expect(diagramView).toBeVisible();
+  await expect(diagramView.locator("svg")).toBeVisible();
+  await expect(diagramView).toHaveText("");
+  const testClasses = page.locator(".test-classes-button");
+  await expect(testClasses).toBeDisabled();
+  await expect(testClasses).not.toHaveClass(/\bactive\b/);
+  await expect(page.locator(".toolbar > button:last-child")).toHaveAccessibleName("Hide terminal");
   await expect(
     page.getByRole("button", { name: "Settings", exact: true }),
   ).toBeVisible();

@@ -24,9 +24,60 @@ program output and compiler/runtime errors keep their original text.
 **New** offers an empty project, a BluePlay template and a small runnable
 BluePlay example.
 Each Kotlin file contains either one class, interface or enum, or top-level
-functions and properties. Inheritance appears as arrows in the diagram.
+functions and properties.
 A project can also have a name and a README note. Open the README card in the
 class diagram to edit it, even before adding any Kotlin files.
+
+Use **Diagram view** in the top toolbar to switch between **Class cards** and
+**UML**. The adjacent arrow opens **Diagram options**. **Show inheritance
+arrows** applies to both views. UML shows
+project classes and interfaces, their declared properties and methods, and
+their direct inheritance and implementation links. In BluePlay projects, UML
+also shows the standard classes World, Actor and Image. Double-click one of
+these cards or its members to open the corresponding API help. Associations come from
+property types, including project types inside collections. The property names
+label the arrows. Inheritance arrows are shown by default. To display
+associations, enable **Show associations** in Diagram options. In member lists,
+`+` denotes explicit `public`, `−` denotes `private` and `#` denotes
+`protected`. Implicit public visibility and `Unit` return types are omitted.
+Each UML class card has separate compartments for its name, attributes, and
+methods. Empty compartments remain visible.
+Choose **Preview** or **Full view** in Diagram options. The preview starts
+with three rows per section. Change **Preview rows per section** to adjust the
+height of attribute, method, and function lists. Full view widens cards to
+fit their signatures up to the available size limit and shows up to seven
+rows per compartment before scrolling.
+Scroll down for more entries or sideways for very long signatures. In Preview,
+a disclosure button can expand one class compartment.
+
+Use the sidebar inheritance tool in either view and select the subclass followed
+by its superclass. In UML, compile first so the classes are available for
+selection. Compile again to update the arrow after the tool edits the source.
+
+Kotlin files with top-level functions also appear as compact `«functions»`
+cards, including BluePlayFunctions in BluePlay projects. Their lists are
+always open and use the same row settings as methods. Double-click a function
+to jump to source or open the
+BluePlay API help. Hide these cards from UML with **Show functions**.
+
+**Arrange diagram** groups related cards, places superclasses above subclasses,
+and routes arrows around intervening cards. In Class cards, arranging or
+dragging updates the saved positions for that view.
+
+**Share positions with class cards** is on by default. Moving a card in
+either view updates the shared position. Turn sharing off to start an
+independent UML arrangement at the current positions. Turning sharing on
+again removes the independent UML positions. Projects that already contain
+UML positions open with sharing off.
+
+Running **Arrange diagram** in UML turns sharing off and saves an independent
+arrangement. Changing the detail level keeps card coordinates, so wider or
+taller cards can overlap until you arrange the diagram or move the cards.
+
+Compile to update UML. If a
+source edit or compile error invalidates the current compilation, UML shows
+the last successful diagram with a status message. Double-click a member of
+the current diagram to move the editor cursor to its declaration.
 
 Use **Delete** in a file card's context menu to remove it. BlueK asks for
 confirmation with the filename, including class, test and functions files.
@@ -113,12 +164,18 @@ online, it also offers **In my account** for loading or deleting private
 projects. Only that explicit action contacts the optional account service.
 
 **Save** offers **Save BlueK project file** (portable `.bluek`) and
-**Save in account** (private server storage). Under **Other formats**, choose
+**Save in account** (private server storage). Under **Export formats**, choose
 **Export BlueJ Project (.zip)** or **Runnable webpage …**. The webpage step
 shows player options and the **Export as HTML** action. **Back** returns to
 the format choices. The save dialog does not publish public links.
 
-**Print project …** under **Other formats** opens a preview of the current
+**Export diagram …** opens a preview of the current Class cards or UML view.
+It includes cards outside the visible canvas and uses the current layout,
+visibility settings, and member row limits. Choose SVG for scalable graphics
+or PNG for an image with a selectable resolution. The background and arrows
+can be omitted.
+
+**Print source code …** under **Export formats** opens a preview of the current
 project, including unsaved edits. **Cmd+P** on macOS or **Ctrl+P** on Windows
 and Linux also opens the preview when the browser passes the shortcut to BlueK.
 Select the README and Kotlin files to include and drag them into order, or

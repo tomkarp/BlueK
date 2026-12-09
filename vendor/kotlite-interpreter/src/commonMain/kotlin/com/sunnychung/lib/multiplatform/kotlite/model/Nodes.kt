@@ -174,6 +174,7 @@ data class PropertyDeclarationNode(
     @ModifyByAnalyzer var inferredType: TypeNode? = null,
     @ModifyByAnalyzer val inferredModifiers: MutableSet<PropertyModifier> = mutableSetOf(),
 ) : ASTNode {
+    var explicitPublic: Boolean = false
     /** Exact parsed declaration and initializer spans for source-preserving host tools. */
     var sourceStart: Int = position.index
     var sourceEnd: Int = 0
@@ -327,6 +328,7 @@ open class FunctionDeclarationNode(
     @ModifyByAnalyzer var isVararg: Boolean = false,
     @ModifyByAnalyzer val inferredModifiers: MutableSet<FunctionModifier> = mutableSetOf(),
 ) : ASTNode, CallableNode {
+    var explicitPublic: Boolean = false
     @ModifyByAnalyzer var declaringClassName: String? = null
     /** Parsed kotlin.test annotations; execution belongs to the host runner. */
     var annotations: Set<String> = emptySet()
@@ -534,6 +536,8 @@ data class ClassParameterNode(
      */
     @ModifyByAnalyzer var transformedRefNameInBody: String? = null,
 ) : ASTNode {
+    var explicitPublic: Boolean = false
+
     override fun toMermaid(): String {
         val self = "${generateId()}[\"Class Primary Constructor Parameter Node isProperty=$isProperty isMutable=$isMutable\"]"
         return "$self-->${parameter.toMermaid()}\n"

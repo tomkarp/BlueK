@@ -12,6 +12,7 @@
     newClassOpen: boolean;
     newClassName: string;
     newClassType: NewClassType;
+    inheritanceAvailable: boolean;
     inheritanceMode: boolean;
     inheritanceSelection: string;
     status: string;
@@ -43,6 +44,7 @@
     newClassOpen = $bindable(),
     newClassName = $bindable(),
     newClassType = $bindable(),
+    inheritanceAvailable,
     inheritanceMode = $bindable(),
     inheritanceSelection = $bindable(),
     status = $bindable(),
@@ -83,8 +85,11 @@
     >{t("ui.sidebar.saveProject")}</button
   >
   <button
+    class="inheritance-tool"
     class:active-tool={inheritanceMode}
-    disabled={displayFiles.filter((file) => file.kind === "class").length < 2}
+    disabled={!inheritanceAvailable || displayFiles.filter((file) => file.kind === "class").length < 2}
+    aria-pressed={inheritanceMode}
+    title={t("ui.sidebar.addInheritance")}
     onclick={() => {
       inheritanceMode = !inheritanceMode;
       inheritanceSelection = "";

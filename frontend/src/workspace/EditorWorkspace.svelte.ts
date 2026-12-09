@@ -115,7 +115,7 @@ export class EditorWorkspace {
   editorFocusers = new Map<string, () => void>();
   editorFocusQueries = new Map<string, () => boolean>();
   breakpointTogglers = new Map<string, () => void>();
-  debugNavigators = new Map<string, (line: number, column: number) => void>();
+  debugNavigators = new Map<string, (line: number, column: number, moveCursor?: boolean) => void>();
   breakpoints = $state.raw<{ fileId: string; line: number }[]>([]);
   diagnosticsRun = $state(0);
   compilerDiagnostics: Diagnostic[] = $state.raw([]);
@@ -144,13 +144,14 @@ export class EditorWorkspace {
     line: number,
     column: number,
     preserveInspectorFocus = false,
+    moveCursor = false,
   ) => {
     const file = this.host.project().files.find((item) => item.fileName === fileName);
     if (!file) return;
     this.openEditor(file, !preserveInspectorFocus);
     await tick();
     const editor = this.editorWindows.find((item) => item.fileId === file.id);
-    if (editor) this.debugNavigators.get(editor.id)?.(line, column);
+    if (editor) this.debugNavigators.get(editor.id)?.(line, column, moveCursor);
   };
   toggleBreakpoint = (id: string) => { this.breakpointTogglers.get(id)?.(); };
   toggleBreakpointAt = async (fileId: string, line: number) => {

@@ -83,12 +83,13 @@ try {
   assert.equal((await readProject('bad')).status, 400);
   assert.equal((await readProject('aaaa-bbbb-cccc')).status, 404);
 
-  const anonymous = await post('/api/projects', project);
+  const projectWithUml = { ...project, umlCardPositions: { 'Main.kt': { x: 80, y: 20 } } };
+  const anonymous = await post('/api/projects', projectWithUml);
   assert.equal(anonymous.status, 201);
   assert.equal(anonymous.data.expiresInDays, 7, 'Anonymous project publications last seven days');
   assert.match(anonymous.data.code, /^[23456789a-hjkmnp-z]{12}$/);
   assert.ok(Math.abs(Date.parse(anonymous.data.expiresAt) - Date.now() - 7 * 86400000) < 5000);
-  assert.deepEqual((await readProject(anonymous.data.code)).data.project, project);
+  assert.deepEqual((await readProject(anonymous.data.code)).data.project, projectWithUml);
   assert.equal((await readProgram(anonymous.data.code)).status, 409);
   assert.equal((await request(`/api/projects/${anonymous.data.code}`, { method: 'DELETE' })).status, 404, 'No anonymous withdrawal endpoint');
   assert.deepEqual(Object.keys(anonymous.data).sort(), ['code', 'expiresAt', 'expiresInDays']);
@@ -104,6 +105,7 @@ try {
   for (const payload of [
     { ...project, resources: media },
     { ...project, resources: [{ path: 'images/bluej.png', data: 'data:image/png;base64,ZmFrZQ==' }] },
+    { ...project, umlCardPositions: { 'Main.kt': { x: -1, y: 0 } } },
     { ...project, images: media }, { ...project, sounds: ['https://example.org/a.wav'] },
     { ...project, library: { id: 'blueplay', version: 1, resources: media } },
     { ...project, resources: [{ path: 'images/x.png', data: 'https://example.org/x.png' }] },

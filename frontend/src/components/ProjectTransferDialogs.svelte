@@ -2,6 +2,8 @@
   import { useLanguage } from "../i18n/Language.svelte";
   const language = useLanguage();
   import CloudProjectPanel from "./CloudProjectPanel.svelte";
+  import DiagramExportOptions from "./DiagramExportOptions.svelte";
+  import type { DiagramExport } from "../diagramExport";
   import ProgramExportOptions from "./ProgramExportOptions.svelte";
   import type { CloudWorkspace } from "../workspace/CloudWorkspace.svelte";
   import { containClicks, focusOnMount } from "../uiActions";
@@ -17,7 +19,8 @@
       ? (code.match(/.{4}/g)?.join(" ") ?? code)
       : code;
   }
-  let saveView: "choices" | "account" | "html" = $state("choices");
+  let saveView: "choices" | "account" | "html" | "diagram" = $state("choices");
+  let diagramExport = $state.raw<DiagramExport>();
   let openSource: "account" | "computer" | "link" = $state("computer");
   function selectOpenSource(source: typeof openSource) {
     openSource = source;
@@ -53,6 +56,8 @@
   interface Props {
     cloud: CloudWorkspace;
     canPrint: boolean;
+    captureDiagramExport: () => DiagramExport | undefined;
+    projectName: string;
     openPrint: () => void;
     showNotice: (text: string) => void;
     toolbarDialog: "open" | "save" | "share" | null;
@@ -95,6 +100,8 @@
   let {
     cloud,
     canPrint,
+    captureDiagramExport,
+    projectName,
     openPrint,
     showNotice,
     toolbarDialog = $bindable(),
@@ -138,6 +145,7 @@
     if (toolbarDialog === null) {
       saveView = "choices";
       openSource = "computer";
+      diagramExport = undefined;
     }
   });
   $effect(() => {
@@ -284,6 +292,7 @@
   <div class="modal topmost-modal" role="presentation">
     <div
       class="dialog toolbar-dialog save-export-dialog"
+      class:diagram-export-dialog={toolbarDialog === "save" && saveView === "diagram"}
       role="dialog"
       aria-modal="true"
       tabindex="-1"
@@ -293,11 +302,21 @@
       <h3 id="save-export-title">
         {t(
           toolbarDialog === "save"
-            ? "ui.common.saveExport"
+            ? saveView === "diagram" ? "ui.diagramExport.title" : "ui.common.saveExport"
             : "ui.transfer.share",
         )}
       </h3>
-      <div class="export-dialog-content">
+      {#if toolbarDialog === "save" && saveView === "diagram"}
+        <DiagramExportOptions
+          diagram={diagramExport}
+          {projectName}
+          back={() => {
+            diagramExport = undefined;
+            saveView = "choices";
+          }}
+          close={() => (toolbarDialog = null)}
+        />
+      {:else}<div class="export-dialog-content">
         {#if toolbarDialog === "save"}
           {#if saveView === "choices"}
             <div class="project-choice-list">
@@ -318,11 +337,18 @@
                   ></button
                 >{/if}
             </div>
-            <h4>{t("ui.transfer.otherFormats")}</h4>
+            <h4>{t("ui.transfer.exportFormats")}</h4>
             <div class="project-choice-list">
               <button class="file-export-choice" disabled={!canPrint} onclick={openPrint}>
                 <strong>{t("ui.print.open")}</strong>
                 <span>{t("ui.print.description")}</span>
+              </button>
+              <button class="file-export-choice" onclick={() => {
+                diagramExport = captureDiagramExport();
+                saveView = "diagram";
+              }}>
+                <strong>{t("ui.diagramExport.open")}</strong>
+                <span>{t("ui.diagramExport.description")}</span>
               </button>
               <button
                 class="file-export-choice"
@@ -491,7 +517,7 @@
         <button onclick={() => (toolbarDialog = null)}
           >{t("ui.common.cancel")}</button
         >
-      </div>
+      </div>{/if}
     </div>
   </div>
 {/if}
@@ -570,7 +596,7 @@
           bind:value={selectedBlueJRoot}
           style="max-width:100%"
         >
-          {#each blueJImportChoice.projects as project}
+          {#each blueJImportChoice.projects as project (project.root)}
             <option value={project.root}>{project.label}</option>
           {/each}
         </select>

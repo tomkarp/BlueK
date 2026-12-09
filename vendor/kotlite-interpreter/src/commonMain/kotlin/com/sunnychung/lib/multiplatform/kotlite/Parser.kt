@@ -1921,6 +1921,7 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
      */
     fun propertyDeclaration(modifiers: Set<String>, isProcessBody: Boolean = true): PropertyDeclarationNode {
         if (modifiers.any { it.startsWith("@") }) throw SemanticException(currentToken.position, "Test annotations cannot annotate properties")
+        val explicitPublic = "public" in modifiers
         val modifiers = modifiers.toPropertyModifiers()
         val t = currentToken
         val isMutable = eat(TokenType.Identifier).let {
@@ -2022,6 +2023,7 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
             else -> null
         }
         return PropertyDeclarationNode(position = t.position, name = name, declaredModifiers = modifiers, typeParameters = typeParameters, receiver = receiver, declaredType = type, isMutable = isMutable, initialValue = initialValue, accessors = accessors).also {
+            it.explicitPublic = explicitPublic
             it.sourceEnd = currentToken.position.index
             it.initialValueSourceRange = initialValueSourceRange
         }
@@ -2299,6 +2301,7 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
      */
     fun functionDeclaration(modifiers: Set<String>, isProcessBody: Boolean = true, isBodyOptional: Boolean = false): FunctionDeclarationNode {
         val annotations = modifiers.filter { it.startsWith("@") }.map { it.removePrefix("@") }.toSet()
+        val explicitPublic = "public" in modifiers
         val modifiers = modifiers.toFunctionModifiers()
         val t = eat(TokenType.Identifier, "fun")
         repeatedNL()
@@ -2332,7 +2335,11 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
             body = body,
             typeParameters = typeParameters,
             declaredModifiers = modifiers,
-        ).also { it.annotations = annotations; it.sourceEnd = currentToken.position.index }
+        ).also {
+            it.annotations = annotations
+            it.explicitPublic = explicitPublic
+            it.sourceEnd = currentToken.position.index
+        }
     }
 
     fun dummyBlockNode() = BlockNode(emptyList(), SourcePosition("", 1, 1), ScopeType.Function, FunctionBodyFormat.Block)
@@ -2361,7 +2368,8 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
      */
     fun classParameter(): ClassParameterNode {
         val t = currentToken
-        val modifiers = modifiers().toClassParameterModifiers()
+        val declared = modifiers()
+        val modifiers = declared.toClassParameterModifiers()
         val isMutable = if (currentToken.type == TokenType.Identifier && currentToken.value in setOf("val", "var")) {
             (currentToken.value == "var").also { eat(TokenType.Identifier) }
         } else null
@@ -2388,7 +2396,7 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
                 defaultValue = defaultValue,
                 modifiers = modifiers.filterIsInstance<FunctionValueParameterModifier>().toSet(),
             )
-        )
+        ).also { it.explicitPublic = "public" in declared }
     }
 
     /**

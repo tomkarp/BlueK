@@ -54,7 +54,7 @@ export interface EditorActionHost {
   focusers: Map<string, () => void>;
   focusQueries: Map<string, () => boolean>;
   breakpointTogglers: Map<string, () => void>;
-  debugNavigators: Map<string, (line: number, column: number) => void>;
+  debugNavigators: Map<string, (line: number, column: number, moveCursor?: boolean) => void>;
   setFormatError: (message: string) => void;
   diagnosticsRun: () => number;
 }
@@ -399,9 +399,17 @@ export function createEditorActions(host: EditorActionHost) {
       current.onBreakpointToggle?.(current.fileId || current.id, line.number);
     };
     host.breakpointTogglers.set(current.id, toggleBreakpointAtCursor);
-    const revealPosition = (line: number, column: number) => {
-      if (line > 0 && line <= view.state.doc.lines)
-        view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.line(line).from + Math.max(0, column - 1), { y: "center" }) });
+    const revealPosition = (line: number, column: number, moveCursor = false) => {
+      if (line <= 0 || line > view.state.doc.lines) return;
+      const row = view.state.doc.line(line);
+      const anchor = Math.min(row.to, row.from + Math.max(0, column - 1));
+      const effects = EditorView.scrollIntoView(anchor, { y: "center" });
+      if (moveCursor) {
+        view.dispatch({ selection: { anchor }, effects });
+        view.focus();
+      } else {
+        view.dispatch({ effects });
+      }
     };
     host.debugNavigators.set(current.id, revealPosition);
     view = new EditorView({

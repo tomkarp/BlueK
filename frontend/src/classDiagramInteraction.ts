@@ -1,6 +1,7 @@
 import type { ProjectFile } from "../../runtime-contract/src/index";
 import type { CardPosition, InheritanceEdge } from "./uiTypes";
-import { sourceSuperclass, cardCenter, cardBorderPoint } from "./uiParity";
+import { sourceSuperclass } from "./uiParity";
+import { diagramPath, routeDiagramLink } from "./diagramLayout";
 
 export interface DiagramInteractionHost {
   files: () => ProjectFile[];
@@ -128,54 +129,46 @@ export function createDiagramInteraction(host: DiagramInteractionHost) {
   return { beginCardDrag };
 }
 
+export function compactInheritanceLinks(files: readonly ProjectFile[]) {
+  const ids = new Map(files.map(file => [file.fileName.slice(0, -3), file.id]));
+  return files.flatMap(file => {
+    const parent = ids.get(sourceSuperclass(file.source) ?? "");
+    return parent && parent !== file.id ? [{ source: file.id, target: parent }] : [];
+  });
+}
+
 export function measureInheritanceEdges(
   displayFiles: ProjectFile[],
   cardLayer: (file: ProjectFile, index: number) => number,
   showInheritance: boolean,
 ): InheritanceEdge[] {
   const canvas = document.querySelector<HTMLElement>(".canvas");
-  const elements = Array.from(
-    document.querySelectorAll<HTMLElement>(".classcard"),
-  );
-  if (!canvas || !showInheritance) {
-    return [];
-  }
-  const bounds = canvas.getBoundingClientRect();
-  const next: InheritanceEdge[] = [];
-  displayFiles.forEach((child, index) => {
-    const parent = sourceSuperclass(child.source);
-    const parentIndex = displayFiles.findIndex(
-      (file) => file.fileName.replace(/\.kt$/, "") === parent,
-    );
-    if (parentIndex < 0 || !elements[index] || !elements[parentIndex]) return;
-    const local = (element: HTMLElement) => {
-      const rect = element.getBoundingClientRect();
-      return {
-        left: rect.left - bounds.left + canvas.scrollLeft,
-        top: rect.top - bounds.top + canvas.scrollTop,
-        width: rect.width,
-        height: rect.height,
-      };
-    };
-    const a = local(elements[index]),
-      b = local(elements[parentIndex]),
-      ac = cardCenter(a),
-      bc = cardCenter(b);
-    if (ac.x === bc.x && ac.y === bc.y) return;
-    const start = cardBorderPoint(a, ac, bc),
-      end = cardBorderPoint(b, bc, ac);
-    next.push({
-      id: child.id,
-      parentId: displayFiles[parentIndex].id,
-      x1: start.x,
-      y1: start.y,
-      x2: end.x,
-      y2: end.y,
-      zIndex: Math.max(
-        cardLayer(child, index),
-        cardLayer(displayFiles[parentIndex], parentIndex),
-      ),
+  if (!canvas || !showInheritance) return [];
+  const origin = canvas.getBoundingClientRect();
+  const bounds = new Map<string, { left: number; top: number; width: number; height: number }>();
+  const layers = new Map(displayFiles.map((file, index) => [file.id, cardLayer(file, index)]));
+  for (const element of canvas.querySelectorAll<HTMLElement>(".classcard[data-diagram-file], .readme-card")) {
+    if (getComputedStyle(element).visibility === "hidden") continue;
+    const rect = element.getBoundingClientRect();
+    bounds.set(element.dataset.diagramFile ?? "", {
+      left: rect.left - origin.left + canvas.scrollLeft,
+      top: rect.top - origin.top + canvas.scrollTop,
+      width: rect.width,
+      height: rect.height,
     });
+  }
+  return compactInheritanceLinks(displayFiles).flatMap(({ source, target }) => {
+    const start = bounds.get(source);
+    const end = bounds.get(target);
+    if (!start || !end) return [];
+    const obstacles = [...bounds.values()].filter(box => box !== start && box !== end);
+    const points = routeDiagramLink(start, end, obstacles);
+    if (!points) return [];
+    return [{
+      id: source,
+      parentId: target,
+      path: diagramPath(points),
+      zIndex: Math.max(layers.get(source) ?? 0, layers.get(target) ?? 0),
+    }];
   });
-  return next;
 }

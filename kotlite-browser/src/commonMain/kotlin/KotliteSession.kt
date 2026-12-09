@@ -1423,10 +1423,10 @@ class KotliteSession {
                 }
             }
             val primaryProperties = declaration.primaryConstructor?.parameters.orEmpty().filter { it.isProperty && !it.isOuterObject() }.map { parameter ->
-                jsonProperty(declaration.name, parameter.parameter.name, parameter.parameter.type, parameter.isMutable, visibility(parameter.modifiers.toSet()), false, false, false)
+                jsonProperty(declaration.name, parameter.parameter.name, parameter.parameter.type, parameter.isMutable, visibility(parameter.modifiers.toSet()), false, false, false, parameter.parameter.position, parameter.explicitPublic)
             }
             val bodyProperties = declaration.declarations.filterIsInstance<PropertyDeclarationNode>().map { property ->
-                jsonProperty(declaration.name, property.name, property.type, property.isMutable, visibility(property.modifiers), property.accessors?.getter != null, property.accessors?.setter != null, property.accessors?.setterIsPrivate == true)
+                jsonProperty(declaration.name, property.name, property.type, property.isMutable, visibility(property.modifiers), property.accessors?.getter != null, property.accessors?.setter != null, property.accessors?.setterIsPrivate == true, property.position, property.explicitPublic)
             }
             val properties = (primaryProperties + bodyProperties).filterNot { bluePlayEnabled && declaration.name in setOf("World", "Actor", "Image") && it.contains("\"visibility\":\"private\"") }.distinctBy { it.substringBefore("\",\"name\":") }.joinToString(",", "[", "]")
             val methods = declaration.declarations.filterIsInstance<FunctionDeclarationNode>().filterNot { it is ClassSecondaryConstructorNode || it.isGenerated || (bluePlayEnabled && declaration.name in setOf("World", "Actor", "Image") && it.modifiers.any { modifier -> modifier.name == "private" }) }.mapIndexed { index, function -> jsonFunction(declaration.name, function, index) }.joinToString(",", "[", "]")
@@ -1440,7 +1440,7 @@ class KotliteSession {
                 .filterNot { it.modifiers.any { modifier -> modifier.name == "private" } }
                 .mapIndexed { index, function -> jsonFunction("${declaration.name}.Companion", function, index) }
             val typeParameters = declaration.typeParameters.joinToString(",", "[", "]") { parameter -> "\"${escape(parameter.name)}\"" }
-            "{\"id\":\"${escape(declaration.name)}\",\"name\":\"${escape(declaration.name)}\",\"kind\":\"$kind\",\"modifiers\":${declaration.modifiers.joinToString(",", "[", "]") { modifier -> "\"${modifier.name}\"" }},\"typeParameters\":$typeParameters,\"supertypes\":$supers,\"constructors\":$constructors,\"properties\":$properties,\"methods\":$methods${if (companionMethods.isEmpty()) "" else ",\"companionMethods\":${companionMethods.joinToString(",", "[", "]")}"}${testing.metadata(declaration.name)}${if (bluePlayEnabled && declaration.name in setOf("World", "Actor", "Image")) ",\"builtin\":true" else ""}}"
+            "{\"id\":\"${escape(declaration.name)}\",\"name\":\"${escape(declaration.name)}\",\"kind\":\"$kind\"${manifestLocation(declaration.position)},\"modifiers\":${declaration.modifiers.joinToString(",", "[", "]") { modifier -> "\"${modifier.name}\"" }},\"typeParameters\":$typeParameters,\"supertypes\":$supers,\"constructors\":$constructors,\"properties\":$properties,\"methods\":$methods${if (companionMethods.isEmpty()) "" else ",\"companionMethods\":${companionMethods.joinToString(",", "[", "]")}"}${testing.metadata(declaration.name)}${if (bluePlayEnabled && declaration.name in setOf("World", "Actor", "Image")) ",\"builtin\":true" else ""}}"
         }
         val functionJson = functions.mapIndexed { index, function ->
             val sourceFile = projectFunctionRanges.firstOrNull { function.position.lineNum in it.second..it.third }?.first
@@ -1459,8 +1459,8 @@ class KotliteSession {
         return "{\"name\":\"${escape(parameter.name)}\",\"type\":${jsonType(parameter.type)},\"hasDefault\":${parameter.defaultValue != null}$defaultInt}"
     }
 
-    private fun jsonProperty(owner: String, name: String, type: TypeNode, mutable: Boolean, visibility: String, getter: Boolean, setter: Boolean, setterPrivate: Boolean): String =
-        "{\"id\":\"${escape(owner)}.${escape(name)}\",\"name\":\"${escape(name)}\",\"type\":${jsonType(type)},\"mutable\":$mutable,\"visibility\":\"$visibility\",\"getter\":$getter,\"setter\":$setter,\"setterPrivate\":$setterPrivate}"
+    private fun jsonProperty(owner: String, name: String, type: TypeNode, mutable: Boolean, visibility: String, getter: Boolean, setter: Boolean, setterPrivate: Boolean, position: SourcePosition? = null, explicitPublic: Boolean = false): String =
+        "{\"id\":\"${escape(owner)}.${escape(name)}\",\"name\":\"${escape(name)}\",\"type\":${jsonType(type)},\"mutable\":$mutable,\"visibility\":\"$visibility\",\"getter\":$getter,\"setter\":$setter,\"setterPrivate\":$setterPrivate${position?.let(::manifestLocation).orEmpty()}${explicitPublicMetadata(explicitPublic)}}"
 
    private fun visibility(modifiers: Set<*>): String = when {
         modifiers.any { it.toString() == "private" } -> "private"
@@ -1468,8 +1468,16 @@ class KotliteSession {
         else -> "public"
     }
 
+    private fun explicitPublicMetadata(explicitPublic: Boolean) =
+        if (explicitPublic) ",\"explicitPublic\":true" else ""
+
+    private fun manifestLocation(position: SourcePosition): String {
+        val range = projectFunctionRanges.firstOrNull { position.lineNum in it.second..it.third } ?: return ""
+        return ",\"location\":{\"fileName\":\"${escape(range.first)}\",\"line\":${position.lineNum - range.second + 1},\"column\":${position.col}}"
+    }
+
     private fun jsonFunction(owner: String, function: FunctionDeclarationNode, index: Int, sourceFile: String? = null, builtin: Boolean = false): String =
-        "{\"sourceLine\":${function.position.lineNum},\"id\":\"${escape(owner)}.${escape(function.name)}.$index\",\"name\":\"${escape(if (function.name.startsWith(MAIN_ALIAS_PREFIX)) "main" else function.name)}\",\"declaringType\":\"${escape(owner)}\",\"typeParameters\":${function.typeParameters.joinToString(",", "[", "]") { parameter -> "\"${escape(parameter.name + (parameter.typeUpperBound?.let { " : " + it.descriptiveName() } ?: ""))}\"" }},\"parameters\":${function.valueParameters.joinToString(",", "[", "]", transform = ::parameterJson)},\"returnType\":${jsonType(function.returnType)},\"visibility\":\"${visibility(function.modifiers)}\"${sourceFile?.let { ",\"sourceFile\":\"${escape(it)}\"" } ?: ""}${if (builtin) ",\"builtin\":true" else ""}}"
+        "{\"sourceLine\":${function.position.lineNum},\"id\":\"${escape(owner)}.${escape(function.name)}.$index\",\"name\":\"${escape(if (function.name.startsWith(MAIN_ALIAS_PREFIX)) "main" else function.name)}\",\"declaringType\":\"${escape(owner)}\",\"typeParameters\":${function.typeParameters.joinToString(",", "[", "]") { parameter -> "\"${escape(parameter.name + (parameter.typeUpperBound?.let { " : " + it.descriptiveName() } ?: ""))}\"" }},\"parameters\":${function.valueParameters.joinToString(",", "[", "]", transform = ::parameterJson)},\"returnType\":${jsonType(function.returnType)},\"visibility\":\"${visibility(function.modifiers)}\"${sourceFile?.let { ",\"sourceFile\":\"${escape(it)}\"" } ?: ""}${if (builtin) ",\"builtin\":true" else ""}${manifestLocation(function.position)}${explicitPublicMetadata(function.explicitPublic)}}"
     private fun jsonType(type: TypeNode): String =
         "{\"classifier\":\"${escape(type.name)}\",\"arguments\":${type.arguments.orEmpty().joinToString(",", "[", "]", transform = ::jsonType)},\"nullable\":${type.isNullable},\"displayName\":\"${escape(type.descriptiveName())}\"}"
 

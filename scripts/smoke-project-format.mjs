@@ -24,6 +24,18 @@ const model = projectModelFromPayload(parsed, index => `loaded-${index}`);
 assert.deepEqual(model.files, [{ id: 'loaded-0', path: files[0].path, fileName: files[0].fileName, kind: 'unknown', source: files[0].source, revision: 1 }]);
 assert.deepEqual(model.resources, resources);
 assert.deepEqual(model.cardPositions, { 'loaded-0': positions.f1 });
+const umlPositions = { f1: { x: 320, y: 180 }, "blueplay-library-World.kt": { x: 80, y: 40 } };
+const withUml = createProjectPayload(files, [], positions, { id: "blueplay", version: 1 }, [
+  { id: "blueplay-library-World.kt", fileName: "World.kt", kind: "class", source: "", revision: 1 },
+], "", "", "", umlPositions);
+assert.equal("umlCardPositions" in payload, false);
+const emptyUml = createProjectPayload(files, [], positions, undefined, [], "", "", "", {});
+assert.deepEqual(emptyUml.umlCardPositions, {});
+assert.deepEqual(projectModelFromPayload(parseProject(emptyUml), () => "f1").umlCardPositions, {});
+assert.deepEqual(withUml.umlCardPositions, { "Hund.kt": umlPositions.f1, "World.kt": umlPositions["blueplay-library-World.kt"] });
+assert.deepEqual(parseProject(withUml).umlCardPositions, withUml.umlCardPositions);
+assert.deepEqual(projectModelFromPayload(withUml, () => "f1").umlCardPositions, umlPositions);
+assert.throws(() => parseProject({ ...payload, umlCardPositions: { "Hund.kt": { x: -1, y: 1 } } }), /invalid card positions/);
 const named = createProjectPayload(files, [], {}, undefined, [], '', '  Mein Projekt  ');
 assert.equal(named.projectName, 'Mein Projekt');
 assert.equal(projectModelFromPayload(named, index => `named-${index}`).projectName, 'Mein Projekt');
