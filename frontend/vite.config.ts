@@ -1,18 +1,23 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { buildInfo } from './build/buildInfo.mjs';
 
 const projectTemplateModule = 'virtual:bluek-project-templates';
-const projectTemplatePlugin = {
+let embedProjectTemplates = false;
+const projectTemplatePlugin: Plugin = {
   name: 'bluek-project-templates',
+  configResolved(config) {
+    // The development server can fetch the current template files directly.
+    embedProjectTemplates = config.command === 'build' && process.env.VITE_BLUEK_DESKTOP === '1';
+  },
   resolveId(id: string) {
     if (id === projectTemplateModule) return `\0${projectTemplateModule}`;
   },
   load(id: string) {
     if (id !== `\0${projectTemplateModule}`) return;
-    if (process.env.VITE_BLUEK_DESKTOP !== '1') return 'export default null;';
+    if (!embedProjectTemplates) return 'export default null;';
     const files = ['blueplay-empty.bluek', 'blueplay.bluek'];
     const templates = Object.fromEntries(files.map((file) => [
       file,

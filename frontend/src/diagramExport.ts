@@ -1,3 +1,5 @@
+import { inheritanceMarkerPath, inheritanceMarkerSize, inheritanceMarkerTip } from "./diagramLayout";
+
 interface Box {
   x: number;
   y: number;
@@ -162,8 +164,8 @@ export function diagramSvg(diagram: DiagramSelection, background: boolean, size:
     <pattern id="uncompiled" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <path d="M1 0v10" stroke="#242424" stroke-opacity=".24" stroke-width="2"/>
     </pattern>
-    <marker id="inheritance" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
-      <path d="M1 1L13 7L1 13Z" stroke="${edgeInk}" fill="${background ? paper : "white"}"/>
+    <marker id="inheritance" viewBox="0 0 ${inheritanceMarkerSize} ${inheritanceMarkerSize}" refX="${inheritanceMarkerTip.x}" refY="${inheritanceMarkerTip.y}" markerWidth="${inheritanceMarkerSize}" markerHeight="${inheritanceMarkerSize}" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="${inheritanceMarkerPath}" stroke="${edgeInk}" fill="${background ? paper : "white"}"/>
     </marker>
     <marker id="association" viewBox="0 0 10 12" refX="9" refY="6" markerWidth="10" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
       <path d="M1 1L9 6L1 11" stroke="${edgeInk}" fill="none"/>

@@ -3,7 +3,7 @@
   const language = useLanguage();
   const t = language.t;
   import { untrack } from "svelte";
-  import { arrangeDiagram } from "../diagramLayout";
+  import { arrangeDiagram, inheritanceMarkerPath, inheritanceMarkerSize, inheritanceMarkerTip } from "../diagramLayout";
   import { captureDiagram } from "../diagramExport";
   import { compactInheritanceLinks } from "../classDiagramInteraction";
   import { measureUmlRelations, umlClassesByFile, umlRelations, withoutPrivateUmlElements, type UmlRelation } from "../umlModel";
@@ -257,9 +257,10 @@
     {#if measured.length}
       <svg class="uml-relations" aria-hidden="true" width="0" height="0">
         <defs>
-          <marker id={`${markerId}-triangle`} viewBox="0 0 14 14" refX="13" refY="7"
-            markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
-            <path class="uml-triangle" d="M1 1 L13 7 L1 13 Z" />
+          <marker id={`${markerId}-triangle`} viewBox={`0 0 ${inheritanceMarkerSize} ${inheritanceMarkerSize}`}
+            refX={inheritanceMarkerTip.x} refY={inheritanceMarkerTip.y}
+            markerWidth={inheritanceMarkerSize} markerHeight={inheritanceMarkerSize} markerUnits="userSpaceOnUse" orient="auto">
+            <path class="uml-triangle" d={inheritanceMarkerPath} />
           </marker>
           <marker id={`${markerId}-arrow`} viewBox="0 0 10 12" refX="9" refY="6"
             markerWidth="10" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">

@@ -2,6 +2,11 @@ import { cardBorderPoint, cardCenter } from "./uiParity";
 import type { CardPosition } from "./uiTypes";
 
 export const cardGridSize = 20;
+const inheritanceTriangleSize = 20;
+const inheritanceTriangleHalfSize = inheritanceTriangleSize / 2;
+export const inheritanceMarkerSize = inheritanceTriangleSize + 2;
+export const inheritanceMarkerTip = { x: inheritanceTriangleSize + 1, y: inheritanceMarkerSize / 2 };
+export const inheritanceMarkerPath = `M1 1 L${inheritanceMarkerTip.x} ${inheritanceMarkerTip.y} L1 ${inheritanceMarkerTip.x} Z`;
 
 export function snapCardCoordinate(coordinate: number): number {
   return Math.max(0, Math.round(coordinate / cardGridSize) * cardGridSize);
@@ -166,8 +171,8 @@ export function arrangeDiagram(
 
 const edgeClearance = 10;
 const bendCost = 24;
-// Both inheritance markers need room for the 12 px triangle and its stroke.
-const inheritanceArrowApproach = 18;
+// Keep the full triangle clear of the last bend.
+const inheritanceArrowApproach = inheritanceTriangleSize + 6;
 
 function expanded(box: DiagramBounds, margin: number): DiagramBounds {
   return {
@@ -349,13 +354,14 @@ export function routeInheritanceLink(
   if (!length) return;
   const dx = (tip.x - approach.x) / length;
   const dy = (tip.y - approach.y) / length;
-  const base = { x: tip.x - 12 * dx, y: tip.y - 12 * dy };
-  const xs = [tip.x, base.x - 7 * dy, base.x + 7 * dy];
-  const ys = [tip.y, base.y - 7 * dx, base.y + 7 * dx];
+  const base = { x: tip.x - inheritanceTriangleSize * dx, y: tip.y - inheritanceTriangleSize * dy };
+  const halfWidth = inheritanceTriangleHalfSize + 1;
+  const xs = [tip.x, base.x - halfWidth * dy, base.x + halfWidth * dy];
+  const ys = [tip.y, base.y - halfWidth * dx, base.y + halfWidth * dx];
   const left = Math.min(...xs);
   const top = Math.min(...ys);
   // Keep the next shaft clear of this triangle, with room for its own marker.
-  reserved.push(expanded({ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top }, 8));
+  reserved.push(expanded({ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top }, halfWidth + 1));
   arrowheads.set(target, reserved);
   return points;
 }

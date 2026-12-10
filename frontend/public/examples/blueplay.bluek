@@ -22,5 +22,10 @@
       "source": "/** Minimal BluePlay example. The Reset button runs this main() again. */\nfun main() {\n    val world = MyWorld()\n    world.show()\n}\n"
     }
   ],
-  "cardPositions": {}
+  "cardPositions": {
+    "BluePlayFunctions.kt": { "x": 80, "y": 0 },
+    "World.kt": { "x": 360, "y": 0 },
+    "Actor.kt": { "x": 640, "y": 0 },
+    "Image.kt": { "x": 920, "y": 0 }
+  }
 }

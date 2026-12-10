@@ -13,6 +13,17 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### BluePlay template layout — 2026-12-10
+
+- GUI-76: BluePlay Template and BluePlay Example place all four library
+  cards in the top grid row. The browser test checks rendered positions
+  and both inheritance arrows after compiling the example. GUI-59 and
+  GUI-76 passed in Chromium and WebKit. Firefox could not open its
+  temporary profile. The built-in browser reproduced stale embedded
+  templates on a running desktop-mode Vite server. After switching
+  development to HTTP template loading, both templates rendered their
+  library cards at the top grid row before compilation.
+
 ### Diagram export — 2026-12-09
 
 - GUI-171: The export and source-print tests passed in Chromium and WebKit.
@@ -191,6 +202,11 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   minimum when expanded. Chromium verifies equal heights with a single
   function in preview and full view. Typecheck and all 11 Chromium UML
   and export cases passed. Manual visual acceptance was not performed.
+- GUI-170 (2026-12-10): Inheritance and realization triangles measure
+  20 px in the diagram and export. Routing reserves room for the larger
+  markers. Typecheck and all 11 Chromium UML and export cases passed,
+  including the inheritance detour with distinct tips. Manual visual
+  acceptance was not performed.
 - GUI-170 (2026-12-10, BlueK-Feedback #48): Expanded UML cards show
   parameterized constructors above methods and omit parameterless constructors.
   Typecheck and all 11 Chromium UML and diagram export cases passed, including

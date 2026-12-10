@@ -325,19 +325,29 @@ test('GUI-76 BluePlay templates use the reference card order and shared grid spa
     }
   }
 
-  await expectCards(
-    ['BluePlayFunctions', 'World', 'Actor', 'Image', 'Main', 'MyWorld', 'Dog'],
-    [[80, 40], [360, 40], [640, 40], [920, 40], [80, 200], [360, 200], [640, 200]],
-  );
+  const libraryPositions: Array<[number, number]> = [[80, 0], [360, 0], [640, 0], [920, 0]];
+  const exampleNames = ['BluePlayFunctions', 'World', 'Actor', 'Image', 'Main', 'MyWorld', 'Dog'];
+  const examplePositions: Array<[number, number]> = [...libraryPositions, [80, 200], [360, 200], [640, 200]];
+  await expectCards(exampleNames, examplePositions);
+
+  await page.getByRole('button', { name: 'Compile', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Expand World', exact: true })).toBeVisible();
+  await expect(page.locator('[data-uml-relation="generalization"]')).toHaveCount(2);
+  await expectCards(exampleNames, examplePositions);
+  const renderedTops = await page.locator('.canvas .cards').evaluate(layer => {
+    const top = layer.getBoundingClientRect().top;
+    return Array.from(layer.querySelectorAll('.classcard > article'), card => card.getBoundingClientRect().top - top);
+  });
+  expect(renderedTops).toEqual([0, 0, 0, 0, 200, 200, 200]);
 
   page.once('dialog', (confirmation) => confirmation.accept());
   await page.getByRole('button', { name: 'New', exact: true }).click();
   dialog = page.getByRole('dialog', { name: 'Create New Project' });
-  await dialog.getByRole('button', { name: /^Space Invaders Demo/ }).click();
+  await dialog.getByRole('button', { name: /^BluePlay Template/ }).click();
   await expect(dialog).toBeHidden();
   await expectCards(
-    ['BluePlayFunctions', 'World', 'Actor', 'Image', 'Main', 'SpaceInvadersWorld', 'Invader', 'Laser', 'Defender'],
-    [[80, 40], [360, 40], [640, 40], [920, 40], [80, 200], [360, 200], [640, 200], [920, 200], [80, 360]],
+    ['BluePlayFunctions', 'World', 'Actor', 'Image'],
+    libraryPositions,
   );
 });
 
