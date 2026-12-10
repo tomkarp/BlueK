@@ -255,6 +255,17 @@ test("auto-layout centers subclasses below wider parents and distributes sibling
       await page.keyboard.press("Escape");
     }
     await arrange();
+    const positions = await page.locator(".classcard[data-diagram-file]").evaluateAll(cards =>
+      cards.map(card => {
+        const { left, top } = (card as HTMLElement).style;
+        return [parseFloat(left), parseFloat(top)];
+      }),
+    );
+    expect(positions).toHaveLength(5);
+    for (const [x, y] of positions) {
+      expect(x % 20).toBe(0);
+      expect(y % 20).toBe(0);
+    }
     const bounds = async (name: string) => (await (view === "uml"
       ? page.locator(`[data-uml-class="${name}"]`)
       : button(name)).boundingBox())!;
@@ -264,16 +275,58 @@ test("auto-layout centers subclasses below wider parents and distributes sibling
     const first = await bounds("FirstChild");
     const second = await bounds("SecondChild");
     if (view === "uml") expect(parent.width).toBeGreaterThan(child.width);
-    expect(Math.abs(center(child) - center(parent))).toBeLessThan(1);
+    expect(Math.abs(center(child) - center(parent))).toBeLessThanOrEqual(20);
     expect(child.y - (parent.y + parent.height)).toBeGreaterThan(0);
     expect(child.y - (parent.y + parent.height)).toBeLessThan(76);
     expect(first.y).toBe(second.y);
     expect(first.y).toBeGreaterThan(siblingParent.y + siblingParent.height);
-    expect(Math.abs((first.x + second.x + second.width) / 2 - center(siblingParent))).toBeLessThan(1);
+    expect(Math.abs((first.x + second.x + second.width) / 2 - center(siblingParent))).toBeLessThanOrEqual(20);
     expect(second.x - (first.x + first.width)).toBeGreaterThan(0);
     expect(second.x - (first.x + first.width)).toBeLessThan(88);
     expect(child.x + child.width).toBeLessThan(first.x);
   }
+});
+
+test("inheritance detours leave the top of a lower class and use distinct arrowheads", async ({ page }) => {
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    files: [
+      { fileName: "Parent.kt", source: "open class Parent {}" },
+      { fileName: "Dog.kt", source: "class Dog : Parent()" },
+      { fileName: "A.kt", source: "class A : Parent()" },
+    ],
+    umlCardPositions: { "Parent.kt": { x: 200, y: 40 }, "Dog.kt": { x: 200, y: 160 }, "A.kt": { x: 320, y: 260 } },
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  await page.getByRole("button", { name: "Diagram view", exact: true }).click();
+  await page.getByRole("button", { name: "Compile", exact: true }).click();
+  const edges = page.locator('path[data-uml-relation="generalization"]');
+  await expect(edges).toHaveCount(2);
+  const geometry = await edges.evaluateAll(elements => {
+    const lowerClass = document.querySelector('[data-uml-class="A"]')!.getBoundingClientRect();
+    const blocker = document.querySelector('[data-uml-class="Dog"]')!.getBoundingClientRect();
+    return elements.map(element => {
+      const path = element as SVGPathElement;
+      const length = path.getTotalLength();
+      const matrix = path.getScreenCTM()!;
+      const point = (distance: number) => path.getPointAtLength(distance).matrixTransform(matrix);
+      let crossesDog = false;
+      for (let distance = 1; distance < length; distance++) {
+        const { x, y } = point(distance);
+        if (x > blocker.left && x < blocker.right && y > blocker.top && y < blocker.bottom) crossesDog = true;
+      }
+      return {
+        exitsTopOfA: Math.abs(point(0).y - lowerClass.top) < 1 && point(1).y < point(0).y,
+        crossesDog,
+        tip: { x: point(length).x, y: point(length).y },
+      };
+    });
+  });
+  expect(geometry.filter(edge => edge.exitsTopOfA)).toHaveLength(1);
+  expect(geometry.every(edge => !edge.crossesDog)).toBe(true);
+  const [first, second] = geometry;
+  expect(Math.hypot(first.tip.x - second.tip.x, first.tip.y - second.tip.y)).toBeGreaterThanOrEqual(16);
 });
 
 test("the inheritance tool edits Kotlin from UML and recompiling draws the new arrow", async ({ page }) => {

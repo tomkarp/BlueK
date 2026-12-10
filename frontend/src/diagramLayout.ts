@@ -1,6 +1,12 @@
 import { cardBorderPoint, cardCenter } from "./uiParity";
 import type { CardPosition } from "./uiTypes";
 
+export const cardGridSize = 20;
+
+export function snapCardCoordinate(coordinate: number): number {
+  return Math.max(0, Math.round(coordinate / cardGridSize) * cardGridSize);
+}
+
 export interface DiagramBounds {
   left: number;
   top: number;
@@ -86,7 +92,7 @@ export function arrangeDiagram(
   function placeBranch(card: LayoutCard, x: number, firstRow: number) {
     const width = familyWidths.get(card.id)!;
     const row = rows[firstRow + rank(card.id)] ??= [];
-    row.push({ card, x: x + (width - card.width) / 2 });
+    row.push({ card, x: snapCardCoordinate(x + (width - card.width) / 2) });
     const descendants = children.get(card.id) ?? [];
     const descendantsWidth = descendants.reduce((total, child) => total + familyWidths.get(child.id)!, 0)
       + horizontalGap * Math.max(0, descendants.length - 1);
@@ -133,7 +139,8 @@ export function arrangeDiagram(
       let index = firstRow;
       while (true) {
         const row = rows[index] ??= [];
-        const x = row.reduce((edge, entry) => Math.max(edge, entry.x + entry.card.width + horizontalGap), left);
+        const edge = row.reduce((edge, entry) => Math.max(edge, entry.x + entry.card.width + horizontalGap), left);
+        const x = snapCardCoordinate(edge);
         if (!row.length || x + card.width <= right) {
           row.push({ card, x });
           break;
@@ -152,7 +159,7 @@ export function arrangeDiagram(
   for (const row of rows) {
     if (!row?.length) continue;
     for (const { card, x } of row) result[card.id] = { x, y };
-    y += Math.max(...row.map(({ card }) => card.height)) + verticalGap;
+    y = snapCardCoordinate(y + Math.max(...row.map(({ card }) => card.height)) + verticalGap);
   }
   return result;
 }
@@ -160,7 +167,7 @@ export function arrangeDiagram(
 const edgeClearance = 10;
 const bendCost = 24;
 // Both inheritance markers need room for the 12 px triangle and its stroke.
-export const inheritanceArrowApproach = 18;
+const inheritanceArrowApproach = 18;
 
 function expanded(box: DiagramBounds, margin: number): DiagramBounds {
   return {
@@ -242,14 +249,24 @@ function orthogonalRoute(
   }
 }
 
-function ports(box: DiagramBounds, clearance: number, offset = 0) {
+function ports(box: DiagramBounds, clearance: number, offset = 0, toward?: CardPosition) {
   const { x, y } = cardCenter(box);
+  const coordinates = (center: number, size: number, projection?: number) => {
+    if (projection === undefined) return [center + offset];
+    const range = Math.max(0, size / 2 - 10);
+    const projected = Math.max(center - range, Math.min(center + range, projection));
+    return [...new Set([center, projected, ...[-40, -20, 20, 40]
+      .filter(delta => Math.abs(delta) <= range).map(delta => center + delta)])];
+  };
+  const xs = coordinates(x, box.width, toward?.x);
+  const ys = coordinates(y, box.height, toward?.y);
   return [
-    { x: x + offset, y: box.top, dx: 0, dy: -1 },
-    { x: box.left + box.width, y: y + offset, dx: 1, dy: 0 },
-    { x: x + offset, y: box.top + box.height, dx: 0, dy: 1 },
-    { x: box.left, y: y + offset, dx: -1, dy: 0 },
+    ...xs.map(x => ({ x, y: box.top, dx: 0, dy: -1 })),
+    ...ys.map(y => ({ x: box.left + box.width, y, dx: 1, dy: 0 })),
+    ...xs.map(x => ({ x, y: box.top + box.height, dx: 0, dy: 1 })),
+    ...ys.map(y => ({ x: box.left, y, dx: -1, dy: 0 })),
   ].map(({ x, y, dx, dy }) => ({
+    dy,
     boundary: { x, y },
     outside: { x: x + dx * clearance, y: y + dy * clearance },
   }));
@@ -288,13 +305,17 @@ export function routeDiagramLink(
   }
 
   const targetClearance = Math.max(clearance, minTargetApproach);
+  const inheritance = minTargetApproach > 0;
+  const preferredExit = inheritance && target.top + target.height <= source.top ? -1 : 0;
   const choices = ports(source, clearance, separate ? -6 : 0).flatMap((start, index) =>
-    ports(target, targetClearance, separate ? 6 : 0).flatMap((end, targetIndex) => {
+    ports(target, targetClearance, separate ? 6 : 0, inheritance ? a : undefined).flatMap((end, targetIndex) => {
       if (same && index === targetIndex) return [];
       if (start.outside.x < 0 || start.outside.y < 0 || end.outside.x < 0 || end.outside.y < 0) return [];
       if (!clear([start.boundary, start.outside], others) || !clear([end.outside, end.boundary], others)) return [];
       if (!same && (!clear([start.boundary, start.outside], [target]) || !clear([end.outside, end.boundary], [source]))) return [];
-      return [{ start, end, cost: Math.abs(start.outside.x - end.outside.x) + Math.abs(start.outside.y - end.outside.y) }];
+      const penalty = preferredExit && start.dy !== preferredExit ? bendCost * 2 : 0;
+      const cost = Math.abs(start.outside.x - end.outside.x) + Math.abs(start.outside.y - end.outside.y) + penalty;
+      return [{ start, end, cost }];
     }),
   ).sort((a, b) => a.cost - b.cost);
   const boxes = [...others, expanded(source, clearance), ...(same ? [] : [expanded(target, targetClearance)])];
@@ -310,6 +331,33 @@ export function routeDiagramLink(
     });
   }
   if (clearance === edgeClearance) return routeDiagramLink(source, target, obstacles, separate, minTargetApproach, 2);
+}
+
+export function routeInheritanceLink(
+  source: DiagramBounds,
+  target: DiagramBounds,
+  obstacles: readonly DiagramBounds[],
+  arrowheads: Map<DiagramBounds, DiagramBounds[]>,
+): CardPosition[] | undefined {
+  const reserved = arrowheads.get(target) ?? [];
+  const points = routeDiagramLink(source, target, [...obstacles, ...reserved], false, inheritanceArrowApproach)
+    // Keep the relationship visible when tightly packed cards leave no separate approach.
+    ?? (reserved.length ? routeDiagramLink(source, target, obstacles, false, inheritanceArrowApproach) : undefined);
+  if (!points) return;
+  const [approach, tip] = points.slice(-2);
+  const length = Math.hypot(tip.x - approach.x, tip.y - approach.y);
+  if (!length) return;
+  const dx = (tip.x - approach.x) / length;
+  const dy = (tip.y - approach.y) / length;
+  const base = { x: tip.x - 12 * dx, y: tip.y - 12 * dy };
+  const xs = [tip.x, base.x - 7 * dy, base.x + 7 * dy];
+  const ys = [tip.y, base.y - 7 * dx, base.y + 7 * dx];
+  const left = Math.min(...xs);
+  const top = Math.min(...ys);
+  // Keep the next shaft clear of this triangle, with room for its own marker.
+  reserved.push(expanded({ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top }, 8));
+  arrowheads.set(target, reserved);
+  return points;
 }
 
 export function diagramPath(points: readonly CardPosition[]) {

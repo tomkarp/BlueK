@@ -1,7 +1,7 @@
 import type { ClassMeta, ProjectFile, TypeRef } from "../../runtime-contract/src/index";
 import { bluePlayFunctions } from "./bluePlayApi";
 import { bluePlayLibraryFiles } from "./bluePlayCards";
-import { diagramPath, inheritanceArrowApproach, routeDiagramLink, type DiagramBounds } from "./diagramLayout";
+import { diagramPath, routeDiagramLink, routeInheritanceLink, type DiagramBounds } from "./diagramLayout";
 
 export interface UmlRelation {
   source: string;
@@ -121,6 +121,7 @@ export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlR
   });
   const allBounds = [...bounds.values(), ...obstacles];
   const measured: Array<UmlRelation & { path: string; x: number; y: number }> = [];
+  const arrowheads = new Map<DiagramBounds, DiagramBounds[]>();
   for (const relation of relations) {
     const from = bounds.get(relation.source);
     const to = bounds.get(relation.target);
@@ -132,7 +133,9 @@ export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlR
         edge.source === relation.target && edge.target === relation.source
       ),
     );
-    const points = routeDiagramLink(from, to, others, separate, relation.kind === "association" ? 0 : inheritanceArrowApproach);
+    const points = relation.kind === "association"
+      ? routeDiagramLink(from, to, others, separate)
+      : routeInheritanceLink(from, to, others, arrowheads);
     if (!points) continue;
     const segments = points.slice(1).map((end, index) => {
       const start = points[index];

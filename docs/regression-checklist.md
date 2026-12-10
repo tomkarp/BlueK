@@ -142,6 +142,17 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
 - GUI-170 (2026-12-09): Recoupling from UML now copies the current UML
   coordinates into the class-card position map. The focused Chromium test
   confirms the cards do not jump back to stale compact positions.
+- GUI-170 (2026-12-10): All eight Chromium UML cases and typecheck passed.
+  The layout regression checks that both views place cards on the 20-pixel
+  drag grid while preserving row spacing and approximate inheritance centering.
+  The sandboxed browser run could not bind the local test server. The retry
+  with local server access passed. Manual visual acceptance was not performed.
+- GUI-170 (2026-12-10): Typecheck and all nine UML cases passed in Chromium
+  and WebKit.
+  The new browser fixture verifies that an inheritance detour leaves the top
+  of a lower class, avoids the intervening subclass, and has room between
+  the two tips at the common superclass. Manual visual acceptance was not
+  performed.
 - The Kotlite and Svelte builds, typecheck, i18n, Svelte Runes, and all 47
   interface cases passed. The affected Debugger and BluePlay GUI checks passed
   in Chromium (19/19). The runtime-state smoke stops at an obsolete

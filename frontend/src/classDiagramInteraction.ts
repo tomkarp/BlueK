@@ -1,7 +1,7 @@
 import type { ProjectFile } from "../../runtime-contract/src/index";
 import type { CardPosition, InheritanceEdge } from "./uiTypes";
 import { sourceSuperclass } from "./uiParity";
-import { diagramPath, inheritanceArrowApproach, routeDiagramLink } from "./diagramLayout";
+import { cardGridSize, diagramPath, routeInheritanceLink, snapCardCoordinate, type DiagramBounds } from "./diagramLayout";
 
 export interface DiagramInteractionHost {
   files: () => ProjectFile[];
@@ -14,7 +14,6 @@ export function createDiagramInteraction(host: DiagramInteractionHost) {
   let cardDrag: { id: string; dx: number; dy: number } | null = null;
   let pointer: { x: number; y: number } | null = null;
   let autoScrollFrame = 0;
-  const cardGridSize = 20;
   function beginCardDrag(event: PointerEvent, file: ProjectFile) {
     if (file.testTarget || event.button !== 0 || !event.isPrimary || cardDrag)
       return;
@@ -83,8 +82,8 @@ export function createDiagramInteraction(host: DiagramInteractionHost) {
     const bounds = canvas.getBoundingClientRect();
     const targetX = pointer.x - bounds.left + canvas.scrollLeft - cardDrag.dx;
     const targetY = pointer.y - bounds.top + canvas.scrollTop - cardDrag.dy;
-    const x = Math.max(0, Math.round(targetX / cardGridSize) * cardGridSize);
-    const y = Math.max(0, Math.round(targetY / cardGridSize) * cardGridSize);
+    const x = snapCardCoordinate(targetX);
+    const y = snapCardCoordinate(targetY);
     holdScrollExtent(x, y);
     host.move(id, { x, y });
   }
@@ -145,7 +144,7 @@ export function measureInheritanceEdges(
   const canvas = document.querySelector<HTMLElement>(".canvas");
   if (!canvas || !showInheritance) return [];
   const origin = canvas.getBoundingClientRect();
-  const bounds = new Map<string, { left: number; top: number; width: number; height: number }>();
+  const bounds = new Map<string, DiagramBounds>();
   const layers = new Map(displayFiles.map((file, index) => [file.id, cardLayer(file, index)]));
   for (const element of canvas.querySelectorAll<HTMLElement>(".classcard[data-diagram-file], .readme-card")) {
     if (getComputedStyle(element).visibility === "hidden") continue;
@@ -157,12 +156,13 @@ export function measureInheritanceEdges(
       height: rect.height,
     });
   }
+  const arrowheads = new Map<DiagramBounds, DiagramBounds[]>();
   return compactInheritanceLinks(displayFiles).flatMap(({ source, target }) => {
     const start = bounds.get(source);
     const end = bounds.get(target);
     if (!start || !end) return [];
     const obstacles = [...bounds.values()].filter(box => box !== start && box !== end);
-    const points = routeDiagramLink(start, end, obstacles, false, inheritanceArrowApproach);
+    const points = routeInheritanceLink(start, end, obstacles, arrowheads);
     if (!points) return [];
     return [{
       id: source,
