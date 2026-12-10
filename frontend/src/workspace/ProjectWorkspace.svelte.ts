@@ -11,12 +11,9 @@ import {
   type DraftSaveFailure,
 } from "../projectDraftStorage";
 import { untrack } from "svelte";
-import type { CardPosition, InheritanceEdge } from "../uiTypes";
+import type { CardPosition } from "../uiTypes";
 
-import {
-  createDiagramInteraction,
-  measureInheritanceEdges,
-} from "../classDiagramInteraction";
+import { createDiagramInteraction } from "../classDiagramInteraction";
 
 import {
   decodeBlueKLink as decodeProjectLink,
@@ -245,36 +242,12 @@ export class ProjectWorkspace {
     | "functions" = $state("class");
   inheritanceMode = $state(false);
   inheritanceSelection = $state("");
-  diagramView = $state<"cards" | "uml">("cards");
   showFunctions = $state(true);
   showPrivateElements = $state(false);
-  umlFullMembers = $state(false);
   umlMemberLimit = $state(3);
-  umlCardPositions = $state.raw<Record<string, CardPosition> | undefined>();
-  private displayPositionOverrides = $derived(this.diagramView === "uml" ? this.umlCardPositions : undefined);
-  private snapshotUmlPositions = () => Object.fromEntries(
-    this.displayFiles.flatMap((file, index) => file.testTarget ? [] : [
-      [file.id, this.cardPosition(file, index, this.umlCardPositions)],
-    ]),
-  );
-  setSharedDiagramPositions = (shared: boolean) => {
-    if (shared) {
-      this.cardPositions = { ...this.cardPositions, ...this.snapshotUmlPositions() };
-      this.umlCardPositions = undefined;
-    } else {
-      this.umlCardPositions = this.snapshotUmlPositions();
-    }
-  };
-  toggleDiagramView = () => {
-    this.diagramView = this.diagramView === "cards" ? "uml" : "cards";
-  };
   applyAutoLayout = (positions: Record<string, CardPosition>) => {
     if (!Object.keys(positions).length) return;
-    if (this.diagramView === "uml") {
-      this.umlCardPositions = { ...this.snapshotUmlPositions(), ...positions };
-    } else {
-      this.cardPositions = { ...this.cardPositions, ...positions };
-    }
+    this.cardPositions = { ...this.cardPositions, ...positions };
   };
   showAssociations = $state(false);
   showInheritance = $state(true);
@@ -325,12 +298,11 @@ export class ProjectWorkspace {
       ),
   );
   autosaveReady = $state(false);
-  inheritanceEdges: InheritanceEdge[] = $state([]);
   cardLayers: Record<string, number> = $state({});
   nextCardLayer = $state(100);
   displayCardPositions: CardPosition[] = $derived.by(() => {
     return this.displayFiles.map((file, index) =>
-      this.cardPosition(file, index, this.displayPositionOverrides),
+      this.cardPosition(file, index),
     );
   });
   displayCardLayers: number[] = $derived.by(() =>
@@ -377,7 +349,7 @@ export class ProjectWorkspace {
       bluePlayLibraryNames.includes(file.fileName)
     );
   };
-  cardPosition = (file: ProjectFile, index: number, temporary?: Record<string, CardPosition> | null) => {
+  cardPosition = (file: ProjectFile, index: number) => {
     if (file.testTarget) {
       const targetIndex = this.displayFiles.findIndex(
         (candidate) => candidate.fileName === file.testTarget,
@@ -385,14 +357,14 @@ export class ProjectWorkspace {
       const target = this.displayFiles[targetIndex];
       if (target && !target.testTarget) {
         const targetPosition =
-          temporary?.[target.id] ?? this.cardPositions[target.id] ?? this.defaultCardPosition(targetIndex);
+          this.cardPositions[target.id] ?? this.defaultCardPosition(targetIndex);
         return {
           x: targetPosition.x + 30,
           y: Math.max(0, targetPosition.y - 30),
         };
       }
     }
-    return temporary?.[file.id] ?? this.cardPositions[file.id] ?? this.defaultCardPosition(index);
+    return this.cardPositions[file.id] ?? this.defaultCardPosition(index);
   };
   /** Independent cards have concrete positions; attached tests follow their target. */
   ensureCardPositions = () => {
@@ -412,13 +384,6 @@ export class ProjectWorkspace {
       next[file.id] = position;
     });
     if (next !== this.cardPositions) this.cardPositions = next;
-    if (this.umlCardPositions) {
-      const snapshot = this.snapshotUmlPositions();
-      if (Object.keys(snapshot).length !== Object.keys(this.umlCardPositions).length ||
-          Object.keys(snapshot).some(id => !this.umlCardPositions?.[id])) {
-        this.umlCardPositions = snapshot;
-      }
-    }
   };
   cardLayer = (file: ProjectFile, index: number) => {
     if (file.testTarget) {
@@ -459,7 +424,6 @@ export class ProjectWorkspace {
       this.readme,
       this.projectName,
       this.defaultTestClass,
-      this.umlCardPositions,
     );
   };
   hasUnsavedChanges = $derived(
@@ -585,19 +549,8 @@ export class ProjectWorkspace {
     }
     if (!this.autosaveWarning) this.autosaveWarningDismissed = "";
   };
-  refreshInheritanceEdges = () => {
-    const next = measureInheritanceEdges(
-      this.displayFiles,
-      this.cardLayer,
-      this.diagramView === "cards" && this.showInheritance,
-    );
-    if (JSON.stringify(next) !== JSON.stringify(this.inheritanceEdges))
-      this.inheritanceEdges = next;
-  };
   toggleInheritance = () => {
     this.showInheritance = !this.showInheritance;
-    if (this.showInheritance)
-      window.setTimeout(this.refreshInheritanceEdges, 50);
   };
   toggleTestClasses = () => {
     this.showTestClasses = !this.showTestClasses;
@@ -1019,7 +972,7 @@ export class ProjectWorkspace {
         this.selected = this.files.findIndex((item) => item.id === file.id);
       return;
     }
-    if (file.kind !== "class") return;
+    if (this.host.session().runtime.phase === "compiling" || file.kind !== "class") return;
     if (!this.inheritanceSelection) {
       if (this.isBluePlayLibraryFile(file)) return;
       this.inheritanceSelection = file.id;
@@ -1362,7 +1315,6 @@ export class ProjectWorkspace {
     this.library = imported.library;
     this.resources = imported.resources;
     this.cardPositions = imported.cardPositions;
-    this.umlCardPositions = imported.umlCardPositions;
     this.readme = imported.readme;
     this.projectName = imported.projectName ?? "";
     this.defaultTestClass =
@@ -1655,16 +1607,12 @@ export class ProjectWorkspace {
   };
   diagram = createDiagramInteraction({
     files: () => this.displayFiles,
-    position: (file, index) => this.cardPosition(file, index, this.displayPositionOverrides),
+    position: (file, index) => this.cardPosition(file, index),
     raise: this.bringCardToFront,
     move: (id, position) => {
-      if (this.diagramView === "uml" && this.umlCardPositions) {
-        const previous = this.displayPositionOverrides?.[id];
-        if (previous?.x === position.x && previous.y === position.y) return;
-        this.umlCardPositions = { ...this.umlCardPositions, [id]: position };
-      } else {
-        this.cardPositions = { ...this.cardPositions, [id]: position };
-      }
+      const previous = this.cardPositions[id];
+      if (previous?.x === position.x && previous.y === position.y) return;
+      this.cardPositions = { ...this.cardPositions, [id]: position };
     },
   });
   beginCardDrag = this.diagram.beginCardDrag;
@@ -1879,15 +1827,6 @@ export class ProjectWorkspace {
       if (this.autosaveReady)
         untrack(() => this.persistDraft(payload, unsaved));
     });
-    $effect(() => {
-      void this.files;
-      void this.displayCardPositions;
-      void this.showInheritance;
-      void this.diagramView;
-      untrack(() => window.setTimeout(this.refreshInheritanceEdges, 0));
-    });
-    const timer = window.setInterval(this.refreshInheritanceEdges, 250);
-    this.refreshInheritanceEdges();
     let pagehideHandled = false;
     const pagehide = () => {
       pagehideHandled = true;
@@ -1930,7 +1869,6 @@ export class ProjectWorkspace {
       this.stopDesktopUpdateListener = null;
       if (!pagehideHandled) this.saveAutosave();
       this.drafts.release();
-      window.clearInterval(timer);
       window.removeEventListener("pagehide", pagehide);
       window.removeEventListener("beforeunload", beforeunload);
       window.removeEventListener("pageshow", pageshow);

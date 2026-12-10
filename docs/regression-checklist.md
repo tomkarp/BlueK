@@ -160,12 +160,100 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   The first sandboxed run could not bind the test server. Firefox could not
   open its temporary profile on either attempt. Manual visual acceptance
   was not performed.
+- GUI-170 (2026-12-10): Function previews show a localized count of
+  additional rows and use the same disclosure behavior as class previews.
+  All 11 Chromium UML and diagram export cases passed, including the
+  BluePlayFunctions count and keyboard expand/collapse. Typecheck and i18n
+  checks passed. Manual visual acceptance was not performed.
+- GUI-170 (2026-12-10): Preview disclosure counts use smaller, muted
+  regular-weight text and a subtle separator in the diagram and export.
+  Typecheck and all 11 Chromium UML and diagram export cases passed.
+  Manual visual acceptance was not performed.
+- GUI-170 (2026-12-10): Preview overflow counts moved to the chevron
+  tooltip. The chevron opens full view by mouse or keyboard. Counts are
+  absent from exported diagrams. Typecheck, i18n, and all 11 Chromium UML
+  and export cases passed. The first run used an outdated accessible
+  description assertion. Manual visual acceptance was not performed.
+- GUI-170 (2026-12-10, BlueK-Feedback #48): Expanded UML cards show
+  parameterized constructors above methods and omit parameterless constructors.
+  Typecheck and all 11 Chromium UML and diagram export cases passed, including
+  a project class, World, all three Image overloads, and Actor without a
+  constructor row. The initial sandboxed run could not bind the test server.
+  The first Chromium run exposed two assertions relying on the previous member
+  text and row count. Both passed after updating the assertions.
+  Manual visual acceptance was not performed.
 - GUI-170 (2026-12-10): Each UML class or function card can collapse
   independently to its title. Chromium passed 18 focused cases and WebKit
   passed 11 UML and export cases. The export case checks keyboard and pointer
   toggles, retained relationships, and hidden members in the SVG.
   Typecheck and i18n checks passed. The resting controls were visually
   inspected in German with an expanded class and a collapsed function card.
+- GUI-170 (2026-12-10): A small chevron points up to collapse a UML card
+  and down to expand it. Typecheck and both focused diagram export cases
+  passed in Chromium and WebKit.
+- GUI-170 (2026-12-10): The unified diagram shows square file cards before
+  compilation. A narrow hatched strip marks uncompiled cards. Compilation
+  enables individual expansion, and **Collapse all** closes the cards.
+  Saving writes a single `cardPositions` map. Diagram zoom adjusts text
+  and card dimensions while retaining coordinates and README icon geometry.
+  The browser checks cover arrangement, dragging, SVG and PNG export,
+  zoom persistence, and one-line BluePlayFunctions titles at 200%.
+  All 27 selected Chromium cases passed. In WebKit, 16 cases passed
+  initially. The zoom case passed in both browsers after the assertion
+  allowed subpixel font-size rounding.
+  Manual Chromium review compared 100% and 200% in German.
+  Typecheck, project-format, i18n, Runes, and architecture checks passed.
+  GUI-76 expects a Space Invaders Demo entry missing from the New Project
+  menu on the unchanged base as well.
+- GUI-170 (2026-12-10): Collapsed cards are at least 200 × 60 px at
+  100% zoom. Function cards have solid borders and show their stereotype
+  only when a class card is visible. Chromium and WebKit each passed
+  all 11 UML and diagram export cases. The tests cover functions-only
+  projects before and after compilation and verify the one-line
+  BluePlayFunctions title at 200%. Typecheck and i18n checks passed.
+  Mixed and functions-only projects were visually inspected in Chromium.
+- GUI-170 (2026-12-10): Clicking anywhere on a diagram card brings it to
+  the front. All 11 Chromium UML and export cases passed, including
+  stacking checks for attributes, methods, and top-level functions.
+  Typecheck passed.
+- GUI-170 (2026-12-10): Titles are centered across the full card width
+  while chevrons retain their left-edge position. All 11 Chromium UML
+  and export cases passed, including a geometry check for the widened card.
+- GUI-170 (2026-12-10): Activating a card chevron with the mouse or
+  keyboard raises the card using the same layering as its title. Typecheck
+  passed. The first Chromium run passed 10 of 11 UML and export cases.
+  The BluePlay case and the card stacking check passed on rerun after the
+  BluePlay test collapsed the foreground card before clicking behind it.
+- GUI-170 (2026-12-10): The chevron moved to the left edge of the card
+  header. Full-card hatching uses thinner, lighter stripes in the diagram
+  and export. The first Chromium run exposed a fixture where a wide card
+  covered a neighbouring chevron. With the fixture cards spaced apart,
+  all four targeted Chromium cases passed. Visual acceptance is pending.
+- GUI-170 (2026-12-10): The right-side chevron stays in place when a card
+  widens. Hatched cards use a solid backdrop behind the title in the diagram
+  and export. All 11 Chromium UML and diagram export cases passed, including
+  checks for the unchanged chevron bounds and solid title background.
+  Typecheck passed. Visual acceptance is pending.
+- GUI-170 (2026-12-10): Diagonal hatching covers the entire card when
+  compilation is required, including expanded members and diagram exports.
+  All 11 Chromium UML and diagram export cases passed. Tests check the card
+  background after source edits and successful compilation, and compare SVG
+  hatch and card bounds. Typecheck passed. Visual acceptance is pending.
+- GUI-170 (2026-12-10): One chevron per card cycles through collapsed,
+  preview, and full view. Chromium passed all 11 UML and diagram export
+  cases after the initial run exposed a wrapped library title at 200%
+  zoom and a routing assertion that expected preview dimensions.
+  Coverage includes independent card views, keyboard activation, and
+  collapsing cards without moving them. Typecheck, i18n, and Runes
+  checks passed. Visual acceptance of the new chevrons is pending.
+- GUI-170 (2026-12-10): Preview cards retain their width when opened.
+  Full view can widen expanded cards. Each card uses one background
+  across its title and member sections. An 8-pixel hatched strip and an
+  accessible description mark cards that require compilation. All 11
+  focused WebKit cases passed. In Chromium, the 10 other cases passed,
+  and the compile-marker case passed on rerun with the updated accessible
+  description assertion. Typecheck and i18n passed. The uncompiled and
+  expanded appearances were visually inspected in Chromium.
 - The Kotlite and Svelte builds, typecheck, i18n, Svelte Runes, and all 47
   interface cases passed. The affected Debugger and BluePlay GUI checks passed
   in Chromium (19/19). The runtime-state smoke stops at an obsolete

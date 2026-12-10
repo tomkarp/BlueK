@@ -10,7 +10,7 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
       { fileName: "Parent.kt", source: "open class Parent { fun echo(value: List<Int>): List<Int> = value }" },
       { fileName: "Child.kt", source: "class Child(val friend: Friend) : Parent()" },
       { fileName: "Friend.kt", source: "class Friend" },
-      { fileName: "Main.kt", source: "fun main() {}" },
+      { fileName: "Main.kt", source: "fun main() {}\nfun first() {}\nfun second() {}\nfun third() {}\nfun fourth() {}" },
     ],
     cardPositions: {
       "Parent.kt": { x: 90, y: 30 }, "Child.kt": { x: 90, y: 250 },
@@ -45,44 +45,52 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   await expect(dialog.getByRole("checkbox", { name: "Include background" })).not.toBeChecked();
   const compact = await save("Save SVG");
   expect(compact.filename).toBe("Diagram example-diagram.svg");
-  expect(compact.bytes.toString()).toContain('fill="url(#uncompiled)"');
+  const cardBounds = [...compact.bytes.toString().matchAll(/<rect ([^>]+) fill="[^"]+" stroke="[^"]+"\/>/g)];
+  expect(cardBounds.length).toBeGreaterThan(0);
+  for (const [, bounds] of cardBounds) {
+    expect(compact.bytes.toString()).toContain(`<rect ${bounds} fill="url(#uncompiled)"/>`);
+  }
   expect(compact.bytes.toString()).not.toContain('fill="#faf9f4"');
   await button("Back").click();
   await expect(page.getByRole("heading", { name: "Export formats" })).toBeVisible();
   await button("Cancel").click();
 
-  await button("Diagram view").click();
-  dialog = await openExport();
-  await expect(dialog.getByText(/There are no visible cards/)).toBeVisible();
-  await button("Cancel").click();
   await button("Compile").click();
   await expect(page.locator('[data-uml-class="Child"]')).toBeAttached();
   const className = page.locator('[data-uml-class="Child"] .uml-title b');
   const getClassFontSize = () => className.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
   const defaultClassFontSize = await getClassFontSize();
+  const defaultClassHeight = (await className.boundingBox())!.height;
   await button("Diagram options").click();
   await page.getByRole("checkbox", { name: "Show associations" }).check();
-  const fontSize = page.getByRole("combobox", { name: "UML font size" });
-  await expect(fontSize).toHaveValue("100");
-  await fontSize.selectOption("150");
+  const zoom = page.getByRole("combobox", { name: "Diagram zoom" });
+  await expect(zoom).toHaveValue("100");
+  await zoom.selectOption("150");
   await page.keyboard.press("Escape");
+  await expect(button("Expand Parent")).toHaveAttribute("aria-expanded", "false");
+  await button("Expand Parent").click();
+  await button("Expand Child").click();
+  await button("Expand Main").click();
   const member = page.getByRole("button", { name: "echo(value: List<Int>): List<Int>" });
   await expect(member).toHaveCSS("font-size", "18px");
   await expect.poll(getClassFontSize).toBeCloseTo(defaultClassFontSize * 1.5, 2);
+  expect(Math.abs((await className.boundingBox())!.height - defaultClassHeight * 1.5)).toBeLessThanOrEqual(1);
   await expect(member).toHaveCSS("line-height", "24px");
   await expect(page.locator(".uml-relations text")).toHaveCSS("font-size", "18px");
 
   const inheritance = page.locator('[data-uml-relation="generalization"]');
   const expandedPath = await inheritance.getAttribute("d");
+  await button("Show full view of Parent").press("Enter");
   await button("Collapse Parent").press("Enter");
   await expect(button("Expand Parent")).toHaveAttribute("aria-expanded", "false");
   await expect(member).toHaveCount(0);
   await expect(inheritance).not.toHaveAttribute("d", expandedPath!);
   await expect(button("friend: Friend")).toBeVisible();
 
-  const functions = page.locator(".uml-functions").filter({ has: button("main()") });
+  const functions = page.locator(".uml-functions").filter({ has: button("Main") });
   const collapseFunctions = functions.getByRole("button", { name: /^Collapse / });
   const expandFunctions = page.locator(".uml-functions").getByRole("button", { name: /^Expand / });
+  await functions.getByRole("button", { name: /^Show full view of / }).click();
   await collapseFunctions.click();
   await expect(button("main()")).toHaveCount(0);
   await expect(expandFunctions).toHaveAttribute("aria-expanded", "false");
@@ -97,7 +105,7 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
 
   await expandFunctions.click();
   await button("Expand Parent").press("Enter");
-  await expect(button("Collapse Parent")).toHaveAttribute("aria-expanded", "true");
+  await expect(button("Show full view of Parent")).toHaveAttribute("aria-expanded", "true");
   await expect(button("main()")).toBeVisible();
   await expect(member).toBeVisible();
 
@@ -107,6 +115,8 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(1500);
   await dialog.getByRole("checkbox", { name: "Include background" }).check();
   const uml = (await save("Save SVG")).bytes.toString();
+  expect(uml).not.toContain("2 more functions");
+  expect(uml).not.toContain("+2 functions");
   expect(uml).toContain('fill="#faf9f4"');
   expect(uml).toContain("echo(value: List&lt;Int&gt;): List&lt;Int&gt;");
   expect(uml).toContain(">Friend</text>");
@@ -164,19 +174,16 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   await expect(button("Copy image")).toBeInViewport();
 });
 
-test("remembers the UML font size after reloading", async ({ page }) => {
+test("remembers the diagram zoom after reloading", async ({ page }) => {
   await page.goto("/");
-  const diagramView = page.getByRole("button", { name: "Diagram view", exact: true });
   const diagramOptions = page.getByRole("button", { name: "Diagram options", exact: true });
-  const fontSize = page.getByRole("combobox", { name: "UML font size" });
-  await diagramView.click();
+  const zoom = page.getByRole("combobox", { name: "Diagram zoom" });
   await diagramOptions.click();
-  await fontSize.selectOption("200");
+  await zoom.selectOption("200");
 
   await page.reload();
-  await diagramView.click();
   await diagramOptions.click();
-  await expect(fontSize).toHaveValue("200");
-  await fontSize.selectOption("100");
-  await expect(fontSize).toHaveValue("100");
+  await expect(zoom).toHaveValue("200");
+  await zoom.selectOption("100");
+  await expect(zoom).toHaveValue("100");
 });

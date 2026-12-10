@@ -253,7 +253,11 @@
       window.removeEventListener("keydown", captureShortcut, true);
     };
   });
-  let classDiagram = $state<{ autoLayout: () => void; captureExport: () => DiagramExport | undefined }>();
+  let classDiagram = $state<{
+    autoLayout: () => void;
+    collapseAll: () => void;
+    captureExport: () => DiagramExport | undefined;
+  }>();
   let printOpen = $state(false);
   let printReturnDialog: typeof project.toolbarDialog = null;
   const canPrint = $derived(Boolean(project.files.length || project.readme.trim() || project.resources.length));
@@ -586,20 +590,16 @@
     bind:terminalOpen={terminal.terminalOpen}
     bind:terminalSplit={terminal.terminalSplit}
     bind:activeWindow={ui.activeWindow}
-    diagramView={project.diagramView}
-    toggleDiagramView={project.toggleDiagramView}
     bind:showInheritance={project.showInheritance}
     bind:showAssociations={project.showAssociations}
     bind:showFunctions={project.showFunctions}
     bind:showPrivateElements={project.showPrivateElements}
-    bind:umlFullMembers={project.umlFullMembers}
     bind:umlMemberLimit={project.umlMemberLimit}
-    umlFontScale={ui.umlFontScale}
-    setUmlFontScale={ui.setUmlFontScale}
+    diagramZoom={ui.diagramZoom}
+    setDiagramZoom={ui.setDiagramZoom}
     autoLayout={() => classDiagram?.autoLayout()}
-    setSharedDiagramPositions={project.setSharedDiagramPositions}
-    sharedDiagramPositions={project.umlCardPositions === undefined}
-    canAutoLayout={project.displayFiles.length > 0 && (project.diagramView === "cards" || session.classes.length > 0)}
+    collapseAll={() => classDiagram?.collapseAll()}
+    canAutoLayout={project.displayFiles.length > 0}
     showTestClasses={project.showTestClasses}
     hasTestClasses={testFileIds.length > 0}
     toggleTestClasses={project.toggleTestClasses}
@@ -610,7 +610,6 @@
       bind:newClassOpen={project.newClassOpen}
       bind:newClassName={project.newClassName}
       bind:newClassType={project.newClassType}
-      inheritanceAvailable={project.diagramView === "cards" || session.classes.length > 0}
       bind:inheritanceMode={project.inheritanceMode}
       bind:inheritanceSelection={project.inheritanceSelection}
       bind:status={ui.status}
@@ -646,11 +645,9 @@
           bind:this={classDiagram}
           showFunctions={project.showFunctions}
           showPrivateElements={project.showPrivateElements}
-          umlFullMembers={project.umlFullMembers}
           umlMemberLimit={project.umlMemberLimit}
-          umlFontScale={ui.umlFontScale}
+          diagramZoom={ui.diagramZoom}
           applyAutoLayout={project.applyAutoLayout}
-          diagramView={project.diagramView}
           showAssociations={project.showAssociations}
           classes={session.classes}
           compiledCurrent={session.runtime.phase === "ready" || session.classes.length > 0}
@@ -661,12 +658,12 @@
           inheritanceMode={project.inheritanceMode}
           inheritanceSelection={project.inheritanceSelection}
           showInheritance={project.showInheritance}
-          inheritanceEdges={project.inheritanceEdges}
           readme={project.readme}
           displayFiles={project.displayFiles}
           displayCardPositions={project.displayCardPositions}
           displayCardLayers={project.displayCardLayers}
           uncompiled={session.runtime.phase === "uncompiled"}
+          bringCardToFront={project.bringCardToFront}
           selectCard={project.selectCard}
           beginCardDrag={project.beginCardDrag}
           openEditor={editor.openEditor}

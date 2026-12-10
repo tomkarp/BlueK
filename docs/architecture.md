@@ -71,24 +71,25 @@ Supporting modules:
   and popup placement. `windowInteraction.ts`: shared pointer/window geometry.
 - `editorActions.ts`: editor/Markdown lifecycle, formatting, comments and Vim
   interaction, with editor registrations and error callback only.
-- `classDiagramInteraction.ts`: card drag and arrow DOM measurements.
+- `classDiagramInteraction.ts`: card dragging and source superclass hints.
   `objectMenuMethods.ts`: visible method derivation from metadata.
 - `runtimeMetadata.ts`: cards and inherited members from the Kotlite manifest.
-- `diagramLayout.ts`: sizes measured by the diagram flow into row placement
-  and obstacle-aware edge routing. ProjectWorkspace owns shared card
-  positions and the optional independent UML position map. Presence of that
-  map marks an independent layout, including an empty map. Separating the
-  views snapshots card positions. UML auto-layout does the same before
-  applying the arrangement. Sharing removes the UML map. The version-1
-  project file stores both maps by filename. The client and share server
-  validate both maps.
-- `umlModel.ts`: read-only UML projection from compiled class metadata and
-  project file IDs. Class and member locations come from Kotlite. The diagram
-  keeps its last successful projection for the current document when the
-  runtime is invalidated. Diagram visibility and member controls are
-  window-local presentation state. WorkspaceUi stores the UML font scale
-  with browser UI preferences. Diagram export uses the rendered font sizes.
-  `mainEntries.ts`: entry points from metadata, not source text.
+- `diagramLayout.ts` arranges cards from their measured sizes and routes
+  edges around obstacles. ProjectWorkspace owns one coordinate map. The
+  version-1 project file stores it as `cardPositions`, keyed by filename.
+  Attached tests follow their target's position.
+- `umlModel.ts` projects compiled class metadata onto project file IDs.
+  Uncompiled files use file cards and the existing superclass hints.
+  Class and member locations come from Kotlite. The diagram keeps its last
+  successful projection for the current document when the runtime is
+  invalidated. Cards start collapsed. Each card cycles independently through collapsed,
+  preview, and full view. Card views are presentation
+  state scoped to the current document. Compiled and
+  uncompiled cards share a header and a common minimum width. WorkspaceUi
+  stores diagram zoom as a browser preference. Zoom scales the diagram text
+  and adjusts card dimensions within a bounded range. The README icon and
+  stored card coordinates are independent of zoom.
+- `mainEntries.ts` derives entry points from compiled metadata.
 - `diagramExport.ts`: snapshots visible diagram cards and routed paths in
   canvas coordinates, including content outside the scroll viewport. The
   export preview and files use the same native SVG. PNG rasterizes that SVG

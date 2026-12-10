@@ -6,19 +6,17 @@
   import { arrangeDiagram } from "../diagramLayout";
   import { captureDiagram } from "../diagramExport";
   import { compactInheritanceLinks } from "../classDiagramInteraction";
-  import { measureUmlRelations, umlClassesByFile, umlRelations, withoutPrivateUmlElements } from "../umlModel";
+  import { measureUmlRelations, umlClassesByFile, umlRelations, withoutPrivateUmlElements, type UmlRelation } from "../umlModel";
   import type { ClassMeta, ProjectFile, SourceLocation } from "../../../runtime-contract/src/index";
 
   import type { BenchObject } from "../uiTypes";
-  import type { CardPosition, InheritanceEdge } from "../uiTypes";
+  import type { CardPosition } from "../uiTypes";
   interface Props {
-    diagramView: "cards" | "uml";
     showAssociations: boolean;
     showFunctions: boolean;
     showPrivateElements: boolean;
-    umlFullMembers: boolean;
     umlMemberLimit: number;
-    umlFontScale: number;
+    diagramZoom: number;
     applyAutoLayout: (positions: Record<string, CardPosition>) => void;
     classes: readonly ClassMeta[];
     compiledCurrent: boolean;
@@ -29,12 +27,12 @@
     inheritanceMode: boolean;
     inheritanceSelection: string;
     showInheritance: boolean;
-    inheritanceEdges: InheritanceEdge[];
     readme: string;
     displayFiles: ProjectFile[];
     displayCardPositions: CardPosition[];
     displayCardLayers: number[];
     uncompiled: boolean;
+    bringCardToFront: (file: ProjectFile) => void;
     selectCard: (file: ProjectFile, index: number) => void;
     beginCardDrag: (
       event: PointerEvent,
@@ -52,13 +50,11 @@
   }
 
   let {
-    diagramView,
     showAssociations,
     showFunctions,
     showPrivateElements,
-    umlFullMembers,
     umlMemberLimit,
-    umlFontScale,
+    diagramZoom,
     applyAutoLayout,
     classes,
     compiledCurrent,
@@ -69,12 +65,12 @@
     inheritanceMode,
     inheritanceSelection,
     showInheritance,
-    inheritanceEdges,
     readme,
     displayFiles,
     displayCardPositions,
     displayCardLayers,
     uncompiled,
+    bringCardToFront,
     selectCard,
     beginCardDrag,
     openEditor,
@@ -84,17 +80,31 @@
     openReadme,
   }: Props = $props();
   const markerId = $props.id();
-  // Detail visibility belongs to the current document and is independent of card layout.
-  let diagramDetails = $state.raw({ version: -1, ids: new Set<string>() });
+  const uncompiledDescriptionId = `${markerId}-uncompiled`;
+  const diagramScale = $derived(diagramZoom / 100);
+  type CardView = "collapsed" | "preview" | "full";
+  const nextView = { collapsed: "preview", preview: "full", full: "collapsed" } as const;
+  const viewAction = {
+    collapsed: "ui.diagram.expandItem",
+    preview: "ui.diagram.showFullItem",
+    full: "ui.diagram.collapseItem",
+  } as const;
 
-  function toggleDetail(id: string) {
-    const ids = new Set(diagramDetails.version === documentVersion ? diagramDetails.ids : []);
-    if (!ids.delete(id)) ids.add(id);
-    diagramDetails = { version: documentVersion, ids };
+  // Keep card views scoped to the current document.
+  const emptyDetails = { version: -1, views: new Map<string, CardView>() };
+  let diagramDetails = $state.raw(emptyDetails);
+  const currentDetails = $derived(diagramDetails.version === documentVersion ? diagramDetails : emptyDetails);
+
+  function cycleView(id: string, view: CardView) {
+    const views = new Map(currentDetails.views);
+    const next = nextView[view];
+    if (next === "collapsed") views.delete(id);
+    else views.set(id, next);
+    diagramDetails = { ...currentDetails, version: documentVersion, views };
   }
 
-  function detailToggled(id: string) {
-    return diagramDetails.version === documentVersion && diagramDetails.ids.has(id);
+  export function collapseAll() {
+    diagramDetails = { ...currentDetails, version: documentVersion, views: new Map() };
   }
 
   let cardLayer = $state<HTMLDivElement>();
@@ -110,14 +120,35 @@
     }
   });
   const compiledGroups = $derived(compiled?.version === documentVersion ? compiled.groups : undefined);
-  const groups = $derived(diagramView === "uml" && !showPrivateElements && compiledGroups
+  const hasClassCards = $derived(displayFiles.some(file =>
+    (showTestClasses || !testFileIds.includes(file.id)) &&
+    (compiledGroups?.get(file.id)?.some(item => item.kind !== "functions") ?? file.kind === "class"),
+  ));
+  const groups = $derived(!showPrivateElements && compiledGroups
     ? withoutPrivateUmlElements(compiledGroups)
     : compiledGroups);
   const visibleUmlClasses = $derived(displayFiles.flatMap((file) =>
     showTestClasses || !testFileIds.includes(file.id) ? groups?.get(file.id) ?? [] : [],
   ));
-  const relations = $derived(umlRelations(visibleUmlClasses, showAssociations)
-    .filter(edge => showInheritance || edge.kind === "association"));
+  const inferredLinks = $derived(compactInheritanceLinks(displayFiles).filter(({ source, target }) =>
+    !compiledGroups?.has(source) || !compiledGroups.has(target),
+  ));
+  const relations = $derived.by(() => {
+    const edges = umlRelations(visibleUmlClasses, showAssociations)
+      .filter(edge => showInheritance || edge.kind === "association");
+    if (!showInheritance || !inferredLinks.length) return edges;
+    const endpointByFile = new Map(displayFiles.flatMap(file => {
+      if (!showTestClasses && testFileIds.includes(file.id)) return [];
+      if (!compiledGroups?.has(file.id)) return [[file.id, file.id] as const];
+      const item = groups?.get(file.id)?.find(item => item.name === file.fileName.slice(0, -3));
+      return item && item.kind !== "functions" ? [[file.id, item.id] as const] : [];
+    }));
+    return edges.concat(inferredLinks.flatMap(({ source, target }): UmlRelation[] => {
+      const from = endpointByFile.get(source);
+      const to = endpointByFile.get(target);
+      return from && to ? [{ source: from, target: to, kind: "generalization", label: "" }] : [];
+    }));
+  });
 
   function measureLayout(layer: HTMLDivElement) {
     const elements = [...layer.querySelectorAll<HTMLElement>(".classcard[data-diagram-file]")]
@@ -140,9 +171,8 @@
         width = Math.max(width, 30 + bounds.width);
         height = Math.max(height, bounds.height);
       }
-      const functions = diagramView === "uml"
-        ? Boolean(groups?.get(id)?.every(item => item.kind === "functions"))
-        : filesById.get(id)?.kind === "functions";
+      const items = groups?.get(id);
+      const functions = items ? items.every(item => item.kind === "functions") : filesById.get(id)?.kind === "functions";
       return { id, width, height, functions };
     });
     const fileForClass = new Map<string, string>();
@@ -155,8 +185,7 @@
       return source && target ? [{ ...edge, source, target }] : [];
     });
     const inheritance = links.filter(edge => edge.kind !== "association");
-    const compactLinks = diagramView === "cards" ? compactInheritanceLinks(displayFiles) : [];
-    return arrangeDiagram(cards, [...inheritance, ...compactLinks],
+    return arrangeDiagram(cards, [...inheritance, ...inferredLinks],
       links.filter(edge => edge.kind === "association"), layer.parentElement?.clientWidth ?? 900);
   }
 
@@ -170,15 +199,20 @@
     cardLayer.parentElement?.scrollTo(0, 0);
   }
 
-  const expandedMemberRows = $derived(Math.max(7, umlMemberLimit + 1));
   let measured = $state.raw<ReturnType<typeof measureUmlRelations>>([]);
   $effect(() => {
-    if (diagramView !== "uml" || !cardLayer) return;
+    if (!cardLayer || !relations.length) {
+      measured = [];
+      return;
+    }
     const layer = cardLayer;
     const edges = relations;
+    const scale = diagramScale;
     // Moving a card changes its position without necessarily resizing it.
     void displayCardPositions;
-    const measure = () => { measured = measureUmlRelations(layer, edges); };
+    void displayCardLayers;
+    void showFunctions;
+    const measure = () => { measured = measureUmlRelations(layer, edges, scale); };
     const observer = new ResizeObserver(measure);
     for (const card of layer.querySelectorAll(".classcard, [data-diagram-item]")) observer.observe(card);
     measure();
@@ -204,6 +238,9 @@
 </script>
 
 <div class="canvas">
+  {#if uncompiled}
+    <span id={uncompiledDescriptionId} hidden>{t("ui.diagram.uncompiledCard")}</span>
+  {/if}
   {#if inheritanceMode}<div
       class="inheritance-mode-hint"
       role="status"
@@ -213,45 +250,12 @@
         ? t("ui.diagram.nowSelectItsSuperclass")
         : t("ui.diagram.selectASubclassThenItsSuperclass")}
     </div>{/if}
-  {#if diagramView === "cards" && showInheritance}
-    {#each inheritanceEdges.filter((edge) => showTestClasses || (!testFileIds.includes(edge.id) && !testFileIds.includes(edge.parentId))) as edge, index (edge.id)}
-      <svg
-        class="inheritance-edge"
-        data-diagram-source={edge.id}
-        data-diagram-target={edge.parentId}
-        aria-hidden="true"
-        style={`z-index:${Math.max(displayCardLayers[displayFiles.findIndex((file) => file.id === edge.id)] ?? edge.zIndex, displayCardLayers[displayFiles.findIndex((file) => file.id === edge.parentId)] ?? edge.zIndex)}`}
-        ><defs
-          ><marker
-            id={`svelte-inheritance-arrow-${index}`}
-            viewBox="0 0 14 14"
-            refX="12"
-            refY="7"
-            markerWidth="14"
-            markerHeight="14"
-            markerUnits="userSpaceOnUse"
-            orient="auto"><path d="M 0 0 L 12 7 L 0 14 Z" /></marker
-          ></defs
-        ><path
-          class="inheritance-shaft"
-          d={edge.path}
-          marker-end={`url(#svelte-inheritance-arrow-${index})`}
-        /></svg
-      >
-    {/each}
+  {#if compiledGroups && !compiledCurrent && !inheritanceMode}
+    <p class="uml-status" role="status">{t("ui.diagram.umlStale")}</p>
   {/if}
-  {#if diagramView === "uml"}
-    {#if !groups || !compiledCurrent || !visibleUmlClasses.length}
-      <p class="uml-status" role="status">
-        {t(!groups ? "ui.diagram.umlNeedsCompile"
-          : !compiledCurrent ? "ui.diagram.umlStale"
-          : groups.size ? "ui.diagram.umlHiddenClasses" : "ui.diagram.umlNoClasses")}
-      </p>
-    {/if}
-  {/if}
-  <div class="cards" bind:this={cardLayer} style:--uml-font-scale={umlFontScale / 100}>
-    {#if diagramView === "uml" && measured.length}
-      <svg class="uml-relations" aria-hidden="true">
+  <div class="cards" bind:this={cardLayer} style:--diagram-scale={diagramScale}>
+    {#if measured.length}
+      <svg class="uml-relations" aria-hidden="true" width="0" height="0">
         <defs>
           <marker id={`${markerId}-triangle`} viewBox="0 0 14 14" refX="13" refY="7"
             markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto">
@@ -262,9 +266,13 @@
             <path d="M1 1 L9 6 L1 11" />
           </marker>
         </defs>
-        {#each measured as edge (`${edge.source}:${edge.target}:${edge.kind}`)}
+      </svg>
+      {#each measured as edge (`${edge.source}:${edge.target}:${edge.kind}`)}
+        <svg class="uml-relations" class:inheritance-edge={edge.kind === "generalization"} aria-hidden="true"
+          style:z-index={edge.kind === "generalization" ? edge.zIndex : undefined}>
           <g data-diagram-source={edge.source} data-diagram-target={edge.target}>
             <path
+              class:inheritance-shaft={edge.kind === "generalization"}
               class:realization={edge.kind === "realization"}
               class:association={edge.kind === "association"}
               data-uml-relation={edge.kind}
@@ -273,8 +281,8 @@
             />
             {#if edge.label}<text x={edge.x} y={edge.y} dy="-0.35em">{edge.label}</text>{/if}
           </g>
-        {/each}
-      </svg>
+        </svg>
+      {/each}
     {/if}
     <div
       role="button"
@@ -303,132 +311,146 @@
     </div>
     {#each displayFiles as file, index (file.id)}
       {@const position = displayCardPositions[index]}
-      {#if diagramView === "uml"}
-        {@const items = groups?.get(file.id)?.filter(item => showFunctions || item.kind !== "functions")}
-        {#if items?.length && (showTestClasses || !testFileIds.includes(file.id))}
-          <div
-            class="classcard uml-file"
-            class:uml-full={umlFullMembers}
-            data-diagram-file={file.id}
-            class:test-card={testFileIds.includes(file.id)}
-            class:inheritance-selected={inheritanceSelection === file.id}
-            style:left={`${position.x}px`}
-            style:top={`${position.y}px`}
-            style:z-index={displayCardLayers[index]}
-          >
-            {#each items as item (item.id)}
-              {@const properties = item.properties.filter((property) => !property.inheritedFrom && !property.generated)}
-              {@const methods = item.methods.filter((method) => !method.inheritedFrom && !method.autoGenerated)}
-              {@const functions = item.kind === "functions"}
-              {@const propertyKey = JSON.stringify([file.id, item.id, "properties"])}
-              {@const methodKey = JSON.stringify([file.id, item.id, "methods"])}
-              {@const propertiesExpanded = detailToggled(propertyKey)}
-              {@const methodsExpanded = detailToggled(methodKey)}
-              {@const collapseKey = JSON.stringify([file.id, item.id, "collapsed"])}
-              {@const collapsed = detailToggled(collapseKey)}
-              {@const collapseLabel = t(collapsed ? "ui.diagram.expandItem" : "ui.diagram.collapseItem", [item.name])}
-              <article data-diagram-item={item.id} data-uml-class={functions ? undefined : item.id} class:uml-functions={functions}>
-                <header class="uml-header">
-                  <button class="uml-title" type="button"
-                    onpointerdown={(event) => {
-                      // Dragging uses the file card's shared project coordinates.
-                      if (!inheritanceMode) beginCardDrag(event, file);
-                    }}
-                    disabled={inheritanceMode && (
-                      (item.kind !== "class" && item.kind !== "abstract") ||
-                      file.fileName !== `${item.name}.kt` ||
-                      (!inheritanceSelection && Boolean(item.builtin))
-                    )}
-                    onclick={() => selectCard(file, index)}
-                    ondblclick={() => { if (!inheritanceMode) jump(item.location, file); }}
-                    onkeydown={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        if (inheritanceMode) event.currentTarget.click();
-                        else jump(item.location, file);
-                      }
-                    }}
-                    oncontextmenu={(event) => openMenu(event, file)}
-                  >
-                    {#if item.kind !== "class"}<small>«{item.kind}»</small>{/if}
-                    <b>{item.name}{item.typeParameters.length ? `<${item.typeParameters.join(", ")}>` : ""}</b>
+      {@const items = groups?.get(file.id)?.filter(item => showFunctions || item.kind !== "functions")}
+      {#if items?.length && (showTestClasses || !testFileIds.includes(file.id))}
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (The card's buttons also dispatch clicks from the keyboard.) -->
+        <div
+          onclick={(event) => {
+            if (!(event.target instanceof Element && event.target.closest(".uml-title"))) {
+              bringCardToFront(file);
+            }
+          }}
+          class="classcard uml-file"
+          data-diagram-file={file.id}
+          aria-label={file.fileName.slice(0, -3)}
+          class:uncompiled
+          class:test-card={testFileIds.includes(file.id)}
+          class:inheritance-selected={inheritanceSelection === file.id}
+          style:left={`${position.x}px`}
+          style:top={`${position.y}px`}
+          style:--card-left={`${position.x}px`}
+          style:--card-top={`${position.y}px`}
+          style:z-index={displayCardLayers[index]}
+        >
+          {#each items as item (item.id)}
+            {@const properties = item.properties.filter((property) => !property.inheritedFrom && !property.generated)}
+            {@const methods = item.methods.filter((method) => !method.inheritedFrom && !method.autoGenerated)}
+            {@const constructors = item.constructors.filter((constructor) => constructor.parameters.length > 0)}
+            {@const operationCount = constructors.length + methods.length}
+            {@const functions = item.kind === "functions"}
+            {@const itemKey = JSON.stringify([file.id, item.id])}
+            {@const view = currentDetails.views.get(itemKey) ?? "collapsed"}
+            {@const viewLabel = t(viewAction[view], [item.name])}
+            {@const moreProperties = properties.length - umlMemberLimit}
+            {@const moreOperations = operationCount - umlMemberLimit}
+            {@const hiddenMembers = view === "preview" ? [
+              moreProperties > 0 && t(moreProperties === 1 ? "ui.diagram.oneMoreProperty" : "ui.diagram.moreProperties", [moreProperties]),
+              moreOperations > 0 && t(functions
+                ? moreOperations === 1 ? "ui.diagram.oneMoreFunction" : "ui.diagram.moreFunctions"
+                : moreOperations === 1 ? "ui.diagram.oneMoreMethod" : "ui.diagram.moreMethods", [moreOperations]),
+            ].filter(Boolean).join(" · ") : ""}
+            <article data-diagram-item={item.id} data-uml-class={functions ? undefined : item.id} class:uml-functions={functions} data-uml-view={view}>
+              <header class="uml-header">
+                <button class="uml-title" type="button" aria-label={item.name}
+                  aria-describedby={uncompiled ? uncompiledDescriptionId : undefined}
+                  onpointerdown={(event) => {
+                    // Dragging uses the file card's shared project coordinates.
+                    if (!inheritanceMode) beginCardDrag(event, file);
+                  }}
+                  disabled={inheritanceMode && (
+                    (item.kind !== "class" && item.kind !== "abstract") ||
+                    file.fileName !== `${item.name}.kt` ||
+                    (!inheritanceSelection && Boolean(item.builtin))
+                  )}
+                  onclick={() => selectCard(file, index)}
+                  ondblclick={() => { if (!inheritanceMode) jump(item.location, file); }}
+                  onkeydown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      if (inheritanceMode) event.currentTarget.click();
+                      else jump(item.location, file);
+                    }
+                  }}
+                  oncontextmenu={(event) => openMenu(event, file)}
+                >
+                  {#if item.kind !== "class" && (!functions || hasClassCards)}<small>«{item.kind}»</small>{/if}
+                  <b>{item.name}{item.typeParameters.length ? `<${item.typeParameters.join(", ")}>` : ""}</b>
+                </button>
+                {#if !functions || properties.length || methods.length}
+                  <button class="uml-collapse" type="button" aria-expanded={view !== "collapsed"}
+                    aria-label={viewLabel}
+                    title={hiddenMembers ? `${hiddenMembers} · ${viewLabel}` : viewLabel} onclick={() => cycleView(itemKey, view)}>
                   </button>
-                  <button class="uml-collapse" type="button" aria-expanded={!collapsed}
-                    aria-label={collapseLabel} title={collapseLabel} onclick={() => toggleDetail(collapseKey)}>
-                    <span aria-hidden="true">{collapsed ? "+" : "−"}</span>
-                  </button>
-                </header>
-                {#if !collapsed}
-                  {#if !functions || properties.length}
-                    <div class="uml-members" style:--uml-visible-rows={propertiesExpanded ? expandedMemberRows : umlMemberLimit}>
-                      {#each properties as property (property.id)}
-                        {@render member(`${visibilityPrefix(property)}${property.name}: ${property.type.displayName}`, file, property.location)}
-                      {/each}
-                    </div>
-                  {/if}
-                  {#if !functions || methods.length}
-                    <div class="uml-members" style:--uml-visible-rows={methodsExpanded ? expandedMemberRows : umlMemberLimit}>
-                      {#each methods as method (method.id)}
-                        {@const parameters = method.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
-                        {@const returns = method.returnType.displayName === "Unit" ? "" : `: ${method.returnType.displayName}`}
-                        {@render member(`${visibilityPrefix(method)}${method.name}(${parameters})${returns}`, file, method.location)}
-                      {/each}
-                    </div>
-                  {/if}
-                  {#if !functions && !umlFullMembers && (properties.length > umlMemberLimit || methods.length > umlMemberLimit)}
-                    <div class="uml-member-disclosures">
-                      {#if properties.length > umlMemberLimit}
-                        {@render moreMembers(propertyKey, propertiesExpanded, properties.length - umlMemberLimit, "properties")}
-                      {/if}
-                      {#if methods.length > umlMemberLimit}
-                        {@render moreMembers(methodKey, methodsExpanded, methods.length - umlMemberLimit, "methods")}
-                      {/if}
-                    </div>
-                  {/if}
                 {/if}
-              </article>
-            {/each}
-          </div>
-        {/if}
-      {:else}
-      <div
-        role="button"
-        aria-label={file.fileName.replace(".kt", "")}
-        aria-hidden={!showTestClasses && testFileIds.includes(file.id)}
-        tabindex={!showTestClasses && testFileIds.includes(file.id) ? -1 : 0}
-        class:test-card={testFileIds.includes(file.id)}
-        class:hidden-test-card={!showTestClasses &&
-          testFileIds.includes(file.id)}
-        class:attached-test={Boolean(file.testTarget)}
-        class:uncompiled
-        class:inheritance-selected={inheritanceSelection === file.id}
-        class="classcard"
-        data-diagram-file={file.id}
-        style={`left:${position.x}px;top:${position.y}px;z-index:${displayCardLayers[index]};--card-left:${position.x}px;--card-top:${position.y}px`}
-        onpointerdown={(event) => {
-          if (!inheritanceMode) beginCardDrag(event, file);
-        }}
-        onclick={() => selectCard(file, index)}
-        ondblclick={() => {
-          if (inheritanceMode) return;
-          if (isBluePlayLibraryFile(file)) openBluePlayApi(file);
-          else openEditor(file);
-        }}
-        oncontextmenu={(event) => openMenu(event, file)}
-        onkeydown={(event) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            selectCard(file, index);
-          }
-        }}
-      >
-        <div class="card-header">
-          {#if file.kind === "functions"}<small>«functions»</small>{/if}<strong
-            >{file.fileName.replace(".kt", "")}</strong
-          >
+              </header>
+              {#if view !== "collapsed"}
+                {#if !functions || properties.length}
+                  <div class="uml-members" style:--uml-visible-rows={umlMemberLimit}>
+                    {#each properties as property (property.id)}
+                      {@render member(`${visibilityPrefix(property)}${property.name}: ${property.type.displayName}`, file, property.location)}
+                    {/each}
+                  </div>
+                {/if}
+                {#if !functions || operationCount}
+                  <div class="uml-members" style:--uml-visible-rows={umlMemberLimit}>
+                    {#each constructors as constructor (constructor.id)}
+                      {@const parameters = constructor.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
+                      {@render member(`${item.name}(${parameters})`, file, item.location)}
+                    {/each}
+                    {#each methods as method (method.id)}
+                      {@const parameters = method.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
+                      {@const returns = method.returnType.displayName === "Unit" ? "" : `: ${method.returnType.displayName}`}
+                      {@render member(`${visibilityPrefix(method)}${method.name}(${parameters})${returns}`, file, method.location)}
+                    {/each}
+                  </div>
+                {/if}
+              {/if}
+            </article>
+          {/each}
         </div>
-        <div class="card-body"></div>
-      </div>
+      {:else if !compiledGroups?.has(file.id) && (showFunctions || file.kind !== "functions")}
+        <div
+          role="button"
+          aria-label={file.fileName.replace(".kt", "")}
+          aria-describedby={uncompiled ? uncompiledDescriptionId : undefined}
+          aria-hidden={!showTestClasses && testFileIds.includes(file.id)}
+          tabindex={!showTestClasses && testFileIds.includes(file.id) ? -1 : 0}
+          class:test-card={testFileIds.includes(file.id)}
+          class:hidden-test-card={!showTestClasses &&
+            testFileIds.includes(file.id)}
+          class:attached-test={Boolean(file.testTarget)}
+          class:uncompiled
+          class:inheritance-selected={inheritanceSelection === file.id}
+          class="classcard uml-file"
+          data-diagram-file={file.id}
+          data-diagram-fallback
+          style={`left:${position.x}px;top:${position.y}px;z-index:${displayCardLayers[index]};--card-left:${position.x}px;--card-top:${position.y}px`}
+          onpointerdown={(event) => {
+            if (!inheritanceMode) beginCardDrag(event, file);
+          }}
+          onclick={() => selectCard(file, index)}
+          ondblclick={() => {
+            if (inheritanceMode) return;
+            if (isBluePlayLibraryFile(file)) openBluePlayApi(file);
+            else openEditor(file);
+          }}
+          oncontextmenu={(event) => openMenu(event, file)}
+          onkeydown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              selectCard(file, index);
+            }
+          }}
+        >
+          <article class:uml-functions={file.kind === "functions"}>
+            <header class="uml-header">
+              <div class="uml-title">
+                {#if file.kind === "functions" && hasClassCards}<small>«functions»</small>{/if}
+                <b>{file.fileName.slice(0, -3)}</b>
+              </div>
+            </header>
+          </article>
+        </div>
       {/if}
     {/each}
   </div>
@@ -440,16 +462,4 @@
     onclick={(event) => { if (!inheritanceMode && event.detail === 0) jump(location, file); }}
     ondblclick={() => { if (!inheritanceMode) jump(location, file); }}
   >{label}</button>
-{/snippet}
-
-{#snippet moreMembers(id: string, expanded: boolean, remaining: number, kind: "properties" | "methods")}
-  {@const label = t(kind === "properties"
-    ? expanded ? "ui.diagram.showFewerProperties" : "ui.diagram.showMoreProperties"
-    : expanded ? "ui.diagram.showFewerMethods" : "ui.diagram.showMoreMethods", expanded ? [] : [remaining])}
-  <button type="button" class="uml-member-disclosure"
-    aria-expanded={expanded}
-    aria-label={label}
-    title={label}
-    onclick={() => toggleDetail(id)}
-  >{expanded ? "−" : `+${remaining}`} {t(kind === "properties" ? "ui.diagram.properties" : "ui.diagram.methods")}</button>
 {/snippet}

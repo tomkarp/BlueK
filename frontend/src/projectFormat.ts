@@ -18,7 +18,6 @@ export type SavedProject = {
   files: SavedProjectFile[];
   resources?: ProjectResource[];
   cardPositions?: Record<string, ProjectCardPosition>;
-  umlCardPositions?: Record<string, ProjectCardPosition>;
   /** The project description (README.md); absent while nobody wrote one. */
   readme?: string;
   /** Optional project title. */
@@ -32,7 +31,6 @@ export type ProjectModel = {
   library?: ProjectLibrary;
   resources: ProjectResource[];
   cardPositions: Record<string, ProjectCardPosition>;
-  umlCardPositions?: Record<string, ProjectCardPosition>;
   readme: string;
   projectName?: string;
   defaultTestClass?: string;
@@ -130,7 +128,6 @@ export function parseProject(value: unknown): SavedProject {
     files: validateFiles(value.files),
     resources: validateResources(value.resources),
     cardPositions: validateCardPositions(value.cardPositions),
-    umlCardPositions: validateCardPositions(value.umlCardPositions),
     readme: validateReadme(value.readme),
     projectName: validateProjectName(value.projectName),
     defaultTestClass: validateDefaultTestClass(value.defaultTestClass),
@@ -146,14 +143,12 @@ export function createProjectPayload(
   readme = "",
   projectName = "",
   defaultTestClass = "",
-  umlCardPositions?: Record<string, ProjectCardPosition>,
 ): SavedProject {
   const positionedFiles = [...files, ...additionalCardFiles];
-  const positionsByFile = (positions: Record<string, ProjectCardPosition>) => Object.fromEntries(
-    positionedFiles.filter(file => !file.testTarget && positions[file.id])
-      .map(file => [file.fileName, positions[file.id]]),
+  const positionsByFile = Object.fromEntries(
+    positionedFiles.filter(file => !file.testTarget && cardPositions[file.id])
+      .map(file => [file.fileName, cardPositions[file.id]]),
   );
-  const uml = umlCardPositions && positionsByFile(umlCardPositions);
   return {
     format: "bluek-project",
     version: 1,
@@ -170,8 +165,7 @@ export function createProjectPayload(
       ...(file.isTestClass ? { isTestClass: true } : {}),
     })),
     resources: resources.map(({ path, data }) => ({ path, data })),
-    cardPositions: positionsByFile(cardPositions),
-    ...(uml ? { umlCardPositions: uml } : {}),
+    cardPositions: positionsByFile,
   };
 }
 
@@ -213,7 +207,6 @@ export function projectModelFromPayload(
           : [],
       ),
   );
-  const uml = payload.umlCardPositions && positionsById(payload.umlCardPositions);
   return {
     files,
     library: payload.library,
@@ -222,6 +215,5 @@ export function projectModelFromPayload(
     projectName: payload.projectName,
     defaultTestClass: payload.defaultTestClass,
     cardPositions: positionsById(payload.cardPositions),
-    umlCardPositions: uml,
   };
 }

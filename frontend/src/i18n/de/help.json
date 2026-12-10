@@ -25,7 +25,7 @@
     "run": "Klicke mit rechts auf eine Klasse, um ein Objekt zu erzeugen, oder klicke auf <strong>main starten</strong> zum Ausführen eines Einstiegspunkts.",
     "export": "Verwende <strong>Speichern → BlueK-Projektdatei herunterladen</strong> für eine übertragbare Kopie.",
     "firstObject": "Erzeuge einen Counter, rufe <code>increment()</code> über das Kontextmenü auf und doppelklicke das Objekt, um den Wert zu prüfen: <code>value</code>.",
-    "diagram": "<strong>Diagramm:</strong> Dateien und Klassen. Ziehe Karten zum Anordnen; wähle mit dem Vererbungswerkzeug erst die Unterklasse, dann ihre Oberklasse.",
+    "diagram": "<strong>Diagramm:</strong> Ziehe die Karten an die gewünschte Stelle. Nach dem Kompilieren wechselst du mit dem Pfeil in jeder Kartenkopfzeile zwischen eingeklappter Ansicht, Vorschau und vollständiger Ansicht. In den Diagrammoptionen schließt <strong>Alle einklappen</strong> sämtliche Karten. Wähle mit dem Vererbungswerkzeug zuerst die Unterklasse und dann ihre Oberklasse.",
     "objectBench": "<strong>Objektbereich:</strong> benannte Live-Objekte.",
     "codepad": "<strong>Objektbereich und Codepad:</strong> In der geteilten Ansicht blendet der linke Pfeil das Codepad aus, der rechte den Objektbereich. In jeder Einzelansicht führt ein Pfeil zurück zur geteilten Ansicht.",
     "terminal": "<strong>Terminal:</strong> Programmausgabe und -eingabe. Sein Symbol oben rechts wechselt zwischen geschlossen, Fenster und geteilter Ansicht.",

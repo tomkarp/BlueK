@@ -49,7 +49,7 @@ export function withoutPrivateUmlElements(groups: ReadonlyMap<string, ClassMeta[
       ...item,
       properties: item.properties.filter(property => property.visibility !== "private"),
       methods: item.methods.filter(method => method.visibility !== "private"),
-    })).filter(item => item.kind !== "functions" || item.methods.length > 0),
+    })),
   ]));
 }
 
@@ -101,26 +101,29 @@ export function umlRelations(classes: readonly ClassMeta[], showAssociations: bo
   });
 }
 
-type Bounds = DiagramBounds;
-
-export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlRelation[]) {
+export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlRelation[], labelScale: number) {
   const origin = layer.getBoundingClientRect();
-  const bounds = new Map<string, Bounds>();
-  for (const card of layer.querySelectorAll<HTMLElement>("[data-uml-class]")) {
-    const rect = card.getBoundingClientRect();
-    bounds.set(card.dataset.umlClass!, {
+  const relativeBounds = (element: HTMLElement): DiagramBounds => {
+    const rect = element.getBoundingClientRect();
+    return {
       left: rect.left - origin.left,
       top: rect.top - origin.top,
       width: rect.width,
       height: rect.height,
+    };
+  };
+  const bounds = new Map<string, DiagramBounds & { zIndex: number }>();
+  for (const card of layer.querySelectorAll<HTMLElement>("[data-uml-class], [data-diagram-fallback]")) {
+    if (getComputedStyle(card).visibility === "hidden") continue;
+    const file = card.closest<HTMLElement>(".classcard");
+    bounds.set((card.dataset.umlClass ?? card.dataset.diagramFile)!, {
+      ...relativeBounds(card),
+      zIndex: Number(file?.style.zIndex ?? 0),
     });
   }
-  const obstacles = [...layer.querySelectorAll<HTMLElement>(".uml-functions, .readme-card")].map((card) => {
-    const rect = card.getBoundingClientRect();
-    return { left: rect.left - origin.left, top: rect.top - origin.top, width: rect.width, height: rect.height };
-  });
+  const obstacles = [...layer.querySelectorAll<HTMLElement>(".uml-functions[data-diagram-item], .readme-card")].map(relativeBounds);
   const allBounds = [...bounds.values(), ...obstacles];
-  const measured: Array<UmlRelation & { path: string; x: number; y: number }> = [];
+  const measured: Array<UmlRelation & { path: string; x: number; y: number; zIndex: number }> = [];
   const arrowheads = new Map<DiagramBounds, DiagramBounds[]>();
   for (const relation of relations) {
     const from = bounds.get(relation.source);
@@ -145,12 +148,12 @@ export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlR
       x: start.x + (end.x - start.x) * t,
       y: start.y + (end.y - start.y) * t + (start.y === end.y || start.x !== end.x ? -5 : 0),
     })));
-    const halfWidth = relation.label.length * 3.6;
+    const halfWidth = relation.label.length * 3.6 * labelScale;
     const labelPosition = candidates.find(({ x, y }) => allBounds.every(card =>
       x + halfWidth < card.left || x - halfWidth > card.left + card.width ||
-      y < card.top || y - 14 > card.top + card.height,
+      y < card.top || y - 14 * labelScale > card.top + card.height,
     )) ?? candidates[0];
-    measured.push({ ...relation, path: diagramPath(points), ...labelPosition });
+    measured.push({ ...relation, path: diagramPath(points), ...labelPosition, zIndex: Math.max(from.zIndex, to.zIndex) });
   }
   return measured;
 }

@@ -1,7 +1,7 @@
 import type { ProjectFile } from "../../runtime-contract/src/index";
-import type { CardPosition, InheritanceEdge } from "./uiTypes";
+import type { CardPosition } from "./uiTypes";
 import { sourceSuperclass } from "./uiParity";
-import { cardGridSize, diagramPath, routeInheritanceLink, snapCardCoordinate, type DiagramBounds } from "./diagramLayout";
+import { cardGridSize, snapCardCoordinate } from "./diagramLayout";
 
 export interface DiagramInteractionHost {
   files: () => ProjectFile[];
@@ -133,42 +133,5 @@ export function compactInheritanceLinks(files: readonly ProjectFile[]) {
   return files.flatMap(file => {
     const parent = ids.get(sourceSuperclass(file.source) ?? "");
     return parent && parent !== file.id ? [{ source: file.id, target: parent }] : [];
-  });
-}
-
-export function measureInheritanceEdges(
-  displayFiles: ProjectFile[],
-  cardLayer: (file: ProjectFile, index: number) => number,
-  showInheritance: boolean,
-): InheritanceEdge[] {
-  const canvas = document.querySelector<HTMLElement>(".canvas");
-  if (!canvas || !showInheritance) return [];
-  const origin = canvas.getBoundingClientRect();
-  const bounds = new Map<string, DiagramBounds>();
-  const layers = new Map(displayFiles.map((file, index) => [file.id, cardLayer(file, index)]));
-  for (const element of canvas.querySelectorAll<HTMLElement>(".classcard[data-diagram-file], .readme-card")) {
-    if (getComputedStyle(element).visibility === "hidden") continue;
-    const rect = element.getBoundingClientRect();
-    bounds.set(element.dataset.diagramFile ?? "", {
-      left: rect.left - origin.left + canvas.scrollLeft,
-      top: rect.top - origin.top + canvas.scrollTop,
-      width: rect.width,
-      height: rect.height,
-    });
-  }
-  const arrowheads = new Map<DiagramBounds, DiagramBounds[]>();
-  return compactInheritanceLinks(displayFiles).flatMap(({ source, target }) => {
-    const start = bounds.get(source);
-    const end = bounds.get(target);
-    if (!start || !end) return [];
-    const obstacles = [...bounds.values()].filter(box => box !== start && box !== end);
-    const points = routeInheritanceLink(start, end, obstacles, arrowheads);
-    if (!points) return [];
-    return [{
-      id: source,
-      parentId: target,
-      path: diagramPath(points),
-      zIndex: Math.max(layers.get(source) ?? 0, layers.get(target) ?? 0),
-    }];
   });
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { umlFontScales } from "../workspace/WorkspaceUi.svelte";
+  import { diagramZoomLevels } from "../workspace/WorkspaceUi.svelte";
   import { useLanguage } from "../i18n/Language.svelte";
   const language = useLanguage();
   const t = language.t;
@@ -21,19 +21,15 @@
     terminalOpen: boolean;
     terminalSplit: boolean;
     activeWindow: ActiveWindow;
-    diagramView: "cards" | "uml";
-    toggleDiagramView: () => void;
     showInheritance: boolean;
     showAssociations: boolean;
     showFunctions: boolean;
     showPrivateElements: boolean;
-    umlFullMembers: boolean;
     umlMemberLimit: number;
-    umlFontScale: number;
-    setUmlFontScale: (scale: number) => void;
+    diagramZoom: number;
+    setDiagramZoom: (scale: number) => void;
     autoLayout: () => void;
-    setSharedDiagramPositions: (shared: boolean) => void;
-    sharedDiagramPositions: boolean;
+    collapseAll: () => void;
     canAutoLayout: boolean;
     showTestClasses: boolean;
     hasTestClasses: boolean;
@@ -68,19 +64,15 @@
     terminalOpen = $bindable(),
     terminalSplit = $bindable(),
     activeWindow = $bindable(),
-    diagramView,
-    toggleDiagramView,
     showInheritance = $bindable(),
     showAssociations = $bindable(),
     showFunctions = $bindable(),
     showPrivateElements = $bindable(),
-    umlFullMembers = $bindable(),
     umlMemberLimit = $bindable(),
-    umlFontScale,
-    setUmlFontScale,
+    diagramZoom,
+    setDiagramZoom,
     autoLayout,
-    setSharedDiagramPositions,
-    sharedDiagramPositions,
+    collapseAll,
     canAutoLayout,
     showTestClasses,
     hasTestClasses,
@@ -176,72 +168,49 @@
     onkeydown={commitProjectName}
   />
   <div class="toolbar-options">
-    <div class="diagram-switch">
-      <button
-        class:active={diagramView === "uml"}
-        class="toolbar-icon-button diagram-view-button"
-        onclick={toggleDiagramView}
-        aria-pressed={diagramView === "uml"}
-        aria-label={t("ui.toolbar.diagramView")}
-        title={`${t("ui.toolbar.diagramView")} · ${t(diagramView === "uml" ? "ui.toolbar.umlView" : "ui.toolbar.classCards")}`}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="7" y="2.5" width="10" height="6" rx="1" />
-          <rect x="3" y="16" width="7" height="5.5" rx="1" />
-          <rect x="14" y="16" width="7" height="5.5" rx="1" />
-          <path d="M12 8.5v4H6.5V16m5.5-3.5h5.5V16" />
-        </svg>
-      </button>
-      <button type="button" class="toolbar-icon-button diagram-options-button"
-        bind:this={optionTrigger}
-        aria-label={t("ui.diagram.options")}
-        title={t("ui.diagram.options")}
-        popovertarget={diagramOptionsId}
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 6 4.5 4 4.5-4Z" /></svg>
-      </button>
-    </div>
+    <button type="button" class="toolbar-icon-button diagram-options-button"
+      bind:this={optionTrigger}
+      aria-label={t("ui.diagram.options")}
+      title={t("ui.diagram.options")}
+      popovertarget={diagramOptionsId}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="7" y="2.5" width="10" height="6" rx="1" />
+        <rect x="3" y="16" width="7" height="5.5" rx="1" />
+        <rect x="14" y="16" width="7" height="5.5" rx="1" />
+        <path d="M12 8.5v4H6.5V16m5.5-3.5h5.5V16" />
+      </svg>
+    </button>
     <div id={diagramOptionsId} popover class="diagram-options"
       style:top={`${optionsPosition.top}px`}
       style:right={`${optionsPosition.right}px`}
       onbeforetoggle={(event) => { if (event.newState === "open") positionOptions(); }}
     >
       <label><input type="checkbox" bind:checked={showInheritance} /> {t("ui.toolbar.showInheritanceArrows")}</label>
-      {#if diagramView === "uml"}
-        <label><input type="checkbox" bind:checked={showAssociations} /> {t("ui.toolbar.showAssociations")}</label>
-        <label><input type="checkbox" bind:checked={showFunctions} /> {t("ui.diagram.showFunctions")}</label>
-        <label><input type="checkbox" bind:checked={showPrivateElements} /> {t("ui.diagram.showPrivateElements")}</label>
-        <label class="diagram-limit">
-          {t("ui.diagram.fontSize")}
-          <select value={umlFontScale} onchange={(event) => setUmlFontScale(Number(event.currentTarget.value))}>
-            {#each umlFontScales as scale (scale)}
-              <option value={scale}>{scale}%</option>
-            {/each}
-          </select>
-        </label>
-        <fieldset>
-          <legend>{t("ui.diagram.detailLevel")}</legend>
-          <div class="diagram-detail-options">
-            <label><input type="radio" bind:group={umlFullMembers} value={false} /> {t("ui.diagram.preview")}</label>
-            <label><input type="radio" bind:group={umlFullMembers} value={true} /> {t("ui.diagram.fullView")}</label>
-          </div>
-          <label class="diagram-limit">
-            {t("ui.diagram.memberLimit")}
-            <input type="number" min="1" max="100" step="1" value={umlMemberLimit}
-              disabled={umlFullMembers}
-              onchange={(event) => {
-                const value = event.currentTarget.valueAsNumber;
-                umlMemberLimit = Number.isFinite(value) ? Math.min(100, Math.max(1, Math.round(value))) : 3;
-                event.currentTarget.value = String(umlMemberLimit);
-              }}
-            />
-          </label>
-        </fieldset>
-        <label><input type="checkbox" checked={sharedDiagramPositions}
-          onchange={(event) => setSharedDiagramPositions(event.currentTarget.checked)}
-        /> {t("ui.diagram.sharePositions")}</label>
-      {/if}
+      <label><input type="checkbox" bind:checked={showAssociations} /> {t("ui.toolbar.showAssociations")}</label>
+      <label><input type="checkbox" bind:checked={showFunctions} /> {t("ui.diagram.showFunctions")}</label>
+      <label><input type="checkbox" bind:checked={showPrivateElements} /> {t("ui.diagram.showPrivateElements")}</label>
+      <label class="diagram-limit">
+        {t("ui.diagram.zoom")}
+        <select value={diagramZoom} onchange={(event) => setDiagramZoom(Number(event.currentTarget.value))}>
+          {#each diagramZoomLevels as scale (scale)}
+            <option value={scale}>{scale}%</option>
+          {/each}
+        </select>
+      </label>
+      <label class="diagram-limit">
+        {t("ui.diagram.memberLimit")}
+        <input type="number" min="1" max="100" step="1" value={umlMemberLimit}
+          onchange={(event) => {
+            const value = event.currentTarget.valueAsNumber;
+            umlMemberLimit = Number.isFinite(value) ? Math.min(100, Math.max(1, Math.round(value))) : 3;
+            event.currentTarget.value = String(umlMemberLimit);
+          }}
+        />
+      </label>
       <div class="diagram-layout-actions">
+        <button type="button" popovertarget={diagramOptionsId}
+          popovertargetaction="hide" onclick={collapseAll}>{t("ui.diagram.collapseAll")}</button>
         <button type="button" disabled={!canAutoLayout} popovertarget={diagramOptionsId}
           popovertargetaction="hide" onclick={autoLayout}>{t("ui.diagram.autoLayout")}</button>
       </div>

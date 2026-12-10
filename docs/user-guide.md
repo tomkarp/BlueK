@@ -28,59 +28,57 @@ functions and properties.
 A project can also have a name and a README note. Open the README card in the
 class diagram to edit it, even before adding any Kotlin files.
 
-Use **Diagram view** in the top toolbar to switch between **Class cards** and
-**UML**. The adjacent arrow opens **Diagram options**. **Show inheritance
-arrows** applies to both views. UML shows
-project classes and interfaces, their declared properties and methods, and
-their direct inheritance and implementation links. In BluePlay projects, UML
-also shows the standard classes World, Actor and Image. Double-click one of
-these cards or its members to open the corresponding API help. Associations come from
-property types, including project types inside collections. The property names
-label the arrows. Inheritance arrows are shown by default. To display
-associations, enable **Show associations** in Diagram options. In member lists,
-`+` denotes explicit `public`, `−` denotes `private` and `#` denotes
-`protected`. Implicit public visibility and `Unit` return types are omitted.
-Each UML class card has separate compartments for its name, attributes, and
-methods. Empty compartments remain visible.
-Choose **Preview** or **Full view** in Diagram options. The preview starts
-with three rows per section. Change **Preview rows per section** to adjust the
-height of attribute, method, and function lists. Full view widens cards to
-fit their signatures up to the available width limit and displays every row
-allowed by the current visibility settings. Scroll sideways within a section
-for very long signatures. In Preview, scroll down for more entries or use the
-disclosure button to expand one class compartment.
+The class diagram shows file cards as soon as you open or create a project.
+Diagonal hatching covers each card when the project needs compilation.
+The card name has a solid background for readability.
+After compilation, each class, interface, and function card starts collapsed.
+Use the small arrow in a card's header to show or hide its details. Open
+**Diagram options → Collapse all** to close every card at once. Each file
+keeps its position when you compile or toggle details. Saving a project
+records the positions, and reopening it starts with the cards collapsed.
 
-Use the sidebar inheritance tool in either view and select the subclass followed
-by its superclass. In UML, compile first so the classes are available for
-selection. Compile again to update the arrow after the tool edits the source.
+Inheritance and implementation links come from the compiled project.
+Inheritance arrows are shown by default. To display associations, enable
+**Show associations** in **Diagram options**. Association arrows are
+labeled with the properties that reference another class, including
+references inside collections. Use the sidebar inheritance tool to select
+a subclass and then its superclass. Compile to update the diagram after
+the tool edits the source.
 
-Kotlin files with top-level functions also appear as compact `«functions»`
-cards, including BluePlayFunctions in BluePlay projects. Their lists are
-always open and use the same row settings as methods. Double-click a function
-to jump to source or open the
-BluePlay API help. Hide these cards from UML with **Show functions**.
+Expanded classes have separate sections for attributes and methods.
+Constructors with parameters appear above the methods, including overloads.
+Parameterless constructors are omitted.
+In member lists, `+` denotes explicit `public`, `−` denotes `private`,
+and `#` denotes `protected`. Implicit public visibility and `Unit` return
+types are omitted. Use **Show private elements** to include private members.
+Cards with top-level functions are marked `«functions»` when the diagram
+also contains a class card. You can hide them with **Show functions**.
 
-**Arrange diagram** groups related cards and routes arrows around intervening
-cards. A single subclass is centered below its superclass. Multiple subclasses
-are spaced side by side beneath their superclass. When a class has multiple
+Use the chevron on the left side of each card header to cycle through collapsed, preview,
+and full view. Clicking anywhere on a card brings it to the front. The
+chevron stays in place when the card widens. Each card starts collapsed. The preview keeps the card
+width and starts with three rows per section. **Preview rows per section**
+in **Diagram options** changes that limit. Full view
+displays every row allowed by the visibility settings and widens expanded
+cards up to the available width limit. You can scroll sideways
+for long signatures. In Preview, scroll down for more entries or open full
+view with the chevron. The chevron tooltip shows the number of additional
+rows in each section. **Diagram zoom** scales text
+and adjusts card dimensions within a bounded range. Cards retain their
+positions, and the README icon keeps its size. Your browser remembers the
+zoom level. Diagram exports use the current card and text sizes.
+
+Double-click a member to jump to its declaration. In BluePlay projects,
+double-click a built-in card or one of its members to open its API help.
+When a source edit or compile error invalidates the current compilation,
+the diagram keeps the last successful UML details and shows a status message.
+
+**Arrange diagram** groups related cards using their current size. A single
+subclass is centered below its superclass. Multiple subclasses are spaced
+side by side beneath their superclass. When a class has multiple
 supertypes, one determines its horizontal alignment and all determine its
-vertical level. In Class cards, arranging or dragging updates the saved
-positions for that view.
-
-**Share positions with class cards** is on by default. Moving a card in
-either view updates the shared position. Turn sharing off to start an
-independent UML arrangement at the current positions. Turning sharing on
-again removes the independent UML positions. Projects that already contain
-UML positions open with sharing off.
-
-Running **Arrange diagram** in UML turns sharing off and saves an independent
-arrangement. Changing the detail level keeps card coordinates, so wider or
-taller cards can overlap until you arrange the diagram or move the cards.
-
-Compile to update UML. If a
-source edit or compile error invalidates the current compilation, UML shows
-the last successful diagram with a status message. Double-click a member of
-the current diagram to move the editor cursor to its declaration.
+vertical level. If expanding a card makes it overlap another, arrange the
+diagram or move the cards.
 
 Use **Delete** in a file card's context menu to remove it. BlueK asks for
 confirmation with the filename, including class, test and functions files.
@@ -172,12 +170,12 @@ projects. Only that explicit action contacts the optional account service.
 shows player options and the **Export as HTML** action. **Back** returns to
 the format choices. The save dialog does not publish public links.
 
-**Export diagram …** opens a preview of the current Class cards or UML view.
+**Export diagram …** opens a preview of the current diagram.
 The list includes available cards outside the visible canvas. Uncheck cards to
 exclude them from the live preview, file, and clipboard image. An arrow is
 included when both connected cards are selected and **Include arrows** is on.
-The export keeps the current layout, visibility settings, and member row
-limits. Choose SVG for scalable graphics or PNG for an image with a selectable
+The export keeps the current layout, open cards, visibility settings, and
+member row limits. Choose SVG for scalable graphics or PNG for an image with a selectable
 resolution. The background is transparent by default. **Copy image** places
 a PNG on the clipboard, using the same selection and background option.
 

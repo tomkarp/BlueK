@@ -14,7 +14,7 @@ async function expectBentInheritanceApproach(inheritancePath: Locator) {
   expect(approach.length).toBeGreaterThanOrEqual(18);
 }
 
-test("the UML view derives relationships and editor links from the compiled project", async ({ page }) => {
+test("the unified diagram derives relationships and editor links from the compiled project", async ({ page }) => {
   const project = {
     format: "bluek-project",
     version: 1,
@@ -37,36 +37,39 @@ test("the UML view derives relationships and editor links from the compiled proj
       },
     ],
     cardPositions: {
+      "Helpers.kt": { x: 850, y: 240 },
       "Named.kt": { x: 70, y: 25 },
       "Customer.kt": { x: 710, y: 25 },
       "Base.kt": { x: 70, y: 225 },
       "Order.kt": { x: 380, y: 160 },
     },
   };
-  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify({
-    ...project, umlCardPositions: project.cardPositions,
-  })).toString("base64url"));
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const diagram = button("Diagram view");
   const orderFileCard = button("Order");
   await expect(orderFileCard).toBeVisible();
   const originalPosition = await orderFileCard.evaluate((element) => {
     const { left, top } = (element as HTMLElement).style;
     return { left, top };
   });
-  await diagram.click();
-  await expect(diagram).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("status").filter({ hasText: "Compile the project to see its UML diagram." })).toBeVisible();
-  await expect(button("Inheritance")).toBeDisabled();
-  await expect(button("Compile")).not.toHaveCSS("font-size", "0px");
+  await expect(button("Inheritance")).toBeEnabled();
   await button("Compile").click();
 
   const order = page.locator('[data-uml-class="Order"]');
   const customer = page.locator('[data-uml-class="Customer"]');
+  await expect(button("Expand Order")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".uml-members")).toHaveCount(0);
+  const orderWidth = () => order.evaluate(card => card.getBoundingClientRect().width);
+  const collapsedWidth = await orderWidth();
+  await button("Expand Order").click();
+  await button("Expand Customer").click();
+  expect(await orderWidth()).toBe(collapsedWidth);
+  await expect(order).toHaveCSS("background-color", "rgb(246, 217, 170)");
+  await expect(order.locator(".uml-header")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const customerSections = customer.locator(".uml-members");
   await expect(customerSections).toHaveCount(2);
   await expect(customerSections.first()).toHaveText("name: String");
-  await expect(customerSections.last()).toBeEmpty();
+  await expect(customerSections.last()).toHaveText("Customer(name: String)");
   await expect(customerSections.last()).toHaveCSS("height", "17px");
 
   await expect(order).toBeVisible();
@@ -80,32 +83,53 @@ test("the UML view derives relationships and editor links from the compiled proj
   const privateFunction = page.locator(".uml-functions").getByRole("button", { name: "− helper()", exact: true });
   await expect(privateProperty).toHaveCount(0);
   await expect(privateMethod).toHaveCount(0);
-  await expect(page.locator(".uml-functions")).toHaveCount(0);
+  await expect(button("Helpers")).toBeVisible();
+  await expect(button("Expand Helpers")).toHaveCount(0);
   await expect(order.getByRole("button", { name: "+ previous: Order?", exact: true })).toBeVisible();
   await expect(order.getByRole("button", { name: "# revise()", exact: true })).toBeVisible();
   const longMethod = order.getByRole("button", { name: "+ updateCustomerRecords(records: List<T>, replacement: T)", exact: true });
   await expect(longMethod).toBeVisible();
+  await expect(longMethod).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(longMethod).toHaveCSS("white-space", "nowrap");
   const longSection = order.locator(".uml-members").last();
   const overflows = () => longSection.evaluate(el => el.scrollWidth > el.clientWidth);
   expect(await overflows()).toBe(true);
+  const orderChevron = order.locator(".uml-collapse");
+  const chevronPosition = (await orderChevron.boundingBox())!;
+  const cardPosition = (await order.boundingBox())!;
+  expect(chevronPosition.x - cardPosition.x).toBeLessThan(10);
+  await button("Show full view of Order").click();
+  expect(await orderChevron.boundingBox()).toEqual(chevronPosition);
+  await expect(customerSections.last()).toHaveCSS("max-height", "49px");
   await button("Diagram options").click();
-  await page.getByRole("radio", { name: "Full view", exact: true }).check();
+  await expect.poll(orderWidth).toBeGreaterThan(collapsedWidth);
+  const nameOffset = await order.locator(".uml-title b").evaluate(name => {
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    const text = range.getBoundingClientRect();
+    const card = name.closest("article")!.getBoundingClientRect();
+    return Math.abs(text.x + text.width / 2 - (card.x + card.width / 2));
+  });
+  expect(nameOffset).toBeLessThan(1);
   await expect.poll(overflows).toBe(false);
   await expect(privateMethod).toHaveCount(0);
   const privateElements = page.getByRole("checkbox", { name: "Show private elements" });
   await expect(privateElements).not.toBeChecked();
   await privateElements.check();
+  await page.keyboard.press("Escape");
+  await button("Expand Helpers").click();
   await expect(privateProperty).toBeVisible();
   await expect(privateMethod).toBeVisible();
   await expect(privateFunction).toBeVisible();
+  await button("Diagram options").click();
   await privateElements.uncheck();
   await expect(privateProperty).toHaveCount(0);
   await expect(privateMethod).toHaveCount(0);
-  await expect(page.locator(".uml-functions")).toHaveCount(0);
-  await page.getByRole("radio", { name: "Preview", exact: true }).check();
+  await expect(button("Helpers")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(order.getByRole("button", { name: "customer: Customer" })).toHaveCount(0);
+  await button("Collapse Order").click();
+  await button("Expand Order").click();
+  await expect(order.getByRole("button", { name: "customer: Customer", exact: true })).toHaveCount(0);
   await expect(page.locator('[data-uml-relation="generalization"]')).toHaveCount(1);
   await expect(page.locator('[data-uml-relation="realization"]')).toHaveCount(1);
   await expect(page.locator('[data-uml-relation="association"]')).toHaveCount(0);
@@ -149,6 +173,7 @@ test("the UML view derives relationships and editor links from the compiled proj
   await order.getByRole("button", { name: "title(): String" }).dblclick();
   await expect(page.locator(".editor-dialog .cm-activeLine")).toContainText("override fun title");
   await page.keyboard.insertText("?");
+  await expect(order).toHaveCSS("background-image", /^repeating-linear-gradient/);
   await expect(page.getByRole("status").filter({ hasText: "Showing the last successful compilation." })).toBeVisible();
   await expect(order).toBeVisible();
   await button("Compile").click();
@@ -156,11 +181,6 @@ test("the UML view derives relationships and editor links from the compiled proj
   await expect(page.getByRole("status").filter({ hasText: "Showing the last successful compilation." })).toBeVisible();
   await expect(order).toBeVisible();
 
-  await diagram.click();
-  await expect(diagram).toHaveAttribute("aria-pressed", "false");
-  await expect(orderFileCard).toBeVisible();
-  await expect(orderFileCard).toHaveCSS("left", originalPosition.left);
-  await diagram.click();
   await expect(page.locator(".uml-file").filter({ has: order })).toHaveCSS("left", movedLeft);
 });
 
@@ -177,10 +197,38 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
   };
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
   await expect(page.getByRole("button", { name: "Sprite", exact: true })).toBeVisible();
-  const diagram = page.getByRole("button", { name: "Diagram view", exact: true });
-  await diagram.click();
-  await expect(diagram).toHaveAttribute("aria-pressed", "true");
+  const options = page.getByRole("button", { name: "Diagram options", exact: true });
+  const diagramZoom = page.getByRole("combobox", { name: "Diagram zoom" });
+  const libraryTitle = page.locator('.classcard[aria-label="BluePlayFunctions"] .uml-title');
+  const width = (name: string) => page.locator(`.classcard[aria-label="${name}"]`)
+    .evaluate(card => card.getBoundingClientRect().width);
+  const libraryNameFits = () => libraryTitle.evaluate(title => {
+    const name = document.createRange();
+    name.selectNodeContents(title.querySelector("b")!);
+    const box = title.getBoundingClientRect();
+    const text = name.getBoundingClientRect();
+    return name.getClientRects().length === 1 && text.left >= box.left && text.right <= box.right;
+  });
+  await options.click();
+  await diagramZoom.selectOption("200");
+  await page.keyboard.press("Escape");
+  await expect.poll(libraryNameFits).toBe(true);
+  expect(await width("BluePlayFunctions")).toBe(await width("World"));
+
   await page.getByRole("button", { name: "Compile", exact: true }).click();
+  const expandLibrary = page.getByRole("button", { name: "Expand BluePlayFunctions", exact: true });
+  await expect(expandLibrary).toBeVisible();
+  await expect.poll(libraryNameFits).toBe(true);
+  expect(await width("BluePlayFunctions")).toBe(await width("World"));
+  await expandLibrary.click();
+  await expect.poll(libraryNameFits).toBe(true);
+  await page.getByRole("button", { name: "Show full view of BluePlayFunctions", exact: true }).click();
+  await expect.poll(libraryNameFits).toBe(true);
+  await options.click();
+  await diagramZoom.selectOption("100");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Collapse BluePlayFunctions", exact: true }).click();
+
   const layer = page.locator(".canvas");
   for (const name of ["World", "Actor", "Image", "Sprite"]) {
     await expect(layer.locator(`[data-uml-class="${name}"]`)).toHaveCount(1);
@@ -191,11 +239,19 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
   await page.getByRole("button", { name: "Diagram options", exact: true }).click();
   await page.getByRole("button", { name: "Arrange diagram", exact: true }).click();
   expect(await position("World")).toBe("0px");
-  expect(parseFloat(await position("«functions» Main"))).toBeGreaterThan(parseFloat(await position("Sprite")));
+  expect(parseFloat(await position("Main"))).toBeGreaterThan(parseFloat(await position("Sprite")));
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("checkbox", { name: "Show associations" }).check();
   await page.keyboard.press("Escape");
   await expect(layer.locator(".uml-relations text").getByText("icon", { exact: true })).toBeAttached();
+  for (const name of ["BluePlayFunctions", "Actor", "Main", "World", "Image"]) {
+    await layer.getByRole("button", { name: `Expand ${name}`, exact: true }).click();
+  }
+  for (const [name, count] of [["World", 1], ["Image", 3], ["Actor", 0]] as const) {
+    const card = layer.locator(`[data-uml-class="${name}"]`);
+    await expect(card.getByRole("button", { name: new RegExp(`^${name}\\(.+\\)$`) })).toHaveCount(count);
+    await expect(card.getByRole("button", { name: `${name}()`, exact: true })).toHaveCount(0);
+  }
   const functionList = layer.locator(".uml-functions").filter({ hasText: "BluePlayFunctions" }).locator(".uml-members");
   await expect(functionList).toHaveCSS("max-height", "49px");
   await page.getByRole("button", { name: "Diagram options", exact: true }).click();
@@ -203,14 +259,21 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
   await previewRows.fill("2");
   await previewRows.press("Tab");
   await expect(functionList).toHaveCSS("max-height", "33px");
-  await page.getByRole("radio", { name: "Full view", exact: true }).check();
+  await page.keyboard.press("Escape");
+  const remainingFunctions = await functionList.locator(".uml-member").count() - 2;
+  const fullFunctionView = layer.getByRole("button", { name: "Show full view of BluePlayFunctions", exact: true });
+  await expect(fullFunctionView).toHaveAttribute("title", `${remainingFunctions} more functions · Show full view of BluePlayFunctions`);
+  await expect(fullFunctionView).toHaveAccessibleDescription(`${remainingFunctions} more functions · Show full view of BluePlayFunctions`);
+  await fullFunctionView.press("Enter");
+  await expect(layer.getByRole("button", { name: "Collapse BluePlayFunctions", exact: true }))
+    .toHaveAttribute("title", "Collapse BluePlayFunctions");
+  await layer.getByRole("button", { name: "Show full view of Actor", exact: true }).click();
   await expect(functionList).toHaveCSS("max-height", "none");
   const actor = layer.locator('[data-uml-class="Actor"]');
   const actorMethods = actor.locator(".uml-members").last();
   await expect(actorMethods.locator(".uml-member")).toHaveCount(10);
   await expect.poll(() => actorMethods.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
-  await expect(actor.locator(".uml-member-disclosures")).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  await layer.getByRole("button", { name: "Collapse Actor", exact: true }).click();
   const apiFunction = layer.getByRole("button", { name: /^playSound\(/ }).first();
   await expect(apiFunction).toBeVisible();
   await apiFunction.press("Enter");
@@ -245,14 +308,11 @@ test("auto-layout centers subclasses below wider parents and distributes sibling
     await button("Arrange diagram").click();
   };
   const center = ({ x, width }: { x: number; width: number }) => x + width / 2;
-  for (const view of ["cards", "uml"]) {
-    if (view === "uml") {
-      await button("Diagram view").click();
+  for (const compiled of [false, true]) {
+    if (compiled) {
       await button("Compile").click();
-      await expect(page.locator('[data-uml-class="SingleParent"]')).toBeVisible();
-      await button("Diagram options").click();
-      await page.getByRole("radio", { name: "Full view", exact: true }).check();
-      await page.keyboard.press("Escape");
+      await button("Expand SingleParent").click();
+      await button("Show full view of SingleParent").click();
     }
     await arrange();
     const positions = await page.locator(".classcard[data-diagram-file]").evaluateAll(cards =>
@@ -266,7 +326,7 @@ test("auto-layout centers subclasses below wider parents and distributes sibling
       expect(x % 20).toBe(0);
       expect(y % 20).toBe(0);
     }
-    const bounds = async (name: string) => (await (view === "uml"
+    const bounds = async (name: string) => (await (compiled
       ? page.locator(`[data-uml-class="${name}"]`)
       : button(name)).boundingBox())!;
     const parent = await bounds("SingleParent");
@@ -274,7 +334,7 @@ test("auto-layout centers subclasses below wider parents and distributes sibling
     const siblingParent = await bounds("SiblingParent");
     const first = await bounds("FirstChild");
     const second = await bounds("SecondChild");
-    if (view === "uml") expect(parent.width).toBeGreaterThan(child.width);
+    if (compiled) expect(parent.width).toBeGreaterThan(child.width);
     expect(Math.abs(center(child) - center(parent))).toBeLessThanOrEqual(20);
     expect(child.y - (parent.y + parent.height)).toBeGreaterThan(0);
     expect(child.y - (parent.y + parent.height)).toBeLessThan(76);
@@ -296,11 +356,11 @@ test("inheritance detours leave the top of a lower class and use distinct arrowh
       { fileName: "Dog.kt", source: "class Dog : Parent()" },
       { fileName: "A.kt", source: "class A : Parent()" },
     ],
-    umlCardPositions: { "Parent.kt": { x: 200, y: 40 }, "Dog.kt": { x: 200, y: 160 }, "A.kt": { x: 320, y: 260 } },
+    cardPositions: { "Parent.kt": { x: 200, y: 40 }, "Dog.kt": { x: 200, y: 160 }, "A.kt": { x: 320, y: 260 } },
   };
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
-  await page.getByRole("button", { name: "Diagram view", exact: true }).click();
   await page.getByRole("button", { name: "Compile", exact: true }).click();
+  await expect(page.locator('[data-uml-class="A"]')).toBeVisible();
   const edges = page.locator('path[data-uml-relation="generalization"]');
   await expect(edges).toHaveCount(2);
   const geometry = await edges.evaluateAll(elements => {
@@ -336,8 +396,8 @@ test("the inheritance tool edits Kotlin from UML and recompiling draws the new a
   ] };
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  await button("Diagram view").click();
   await button("Compile").click();
+  await expect(page.locator('[data-uml-class="Child"]')).toBeVisible();
   await button("Inheritance").click();
   await expect(button("Inheritance")).toHaveAttribute("aria-pressed", "true");
   await button("Child").click();
@@ -369,9 +429,7 @@ test("diagram options control member previews, functions and saved obstacle-awar
       "Source.kt": { x: 100, y: 180 }, "Main.kt": { x: 100, y: 30 },
     },
   };
-  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify({
-    ...project, umlCardPositions: project.cardPositions,
-  })).toString("base64url"));
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const options = button("Diagram options");
   const inheritance = page.getByRole("checkbox", { name: "Show inheritance arrows" });
@@ -386,8 +444,8 @@ test("diagram options control member previews, functions and saved obstacle-awar
   await inheritance.check();
   await page.keyboard.press("Escape");
 
-  await button("Diagram view").click();
   await button("Compile").click();
+  await button("Expand Blocker").click();
   const blocker = page.locator('[data-uml-class="Blocker"]');
   const blockerProperties = blocker.locator(".uml-members").first();
   const blockerMethods = blocker.locator(".uml-members").nth(1);
@@ -399,27 +457,30 @@ test("diagram options control member previews, functions and saved obstacle-awar
   await blockerMethods.hover();
   await page.mouse.wheel(0, 160);
   await expect.poll(() => blockerMethods.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-  await blocker.getByRole("button", { name: "Show 7 more properties", exact: true }).click();
-  await expect(blockerProperties).toHaveCSS("max-height", "113px");
-  await blocker.getByRole("button", { name: "Show fewer properties", exact: true }).click();
+  await expect(button("Show full view of Blocker")).toHaveAttribute("title",
+    "7 more properties · 8 more methods · Show full view of Blocker");
   await options.click();
   const previewRows = page.getByRole("spinbutton", { name: "Preview rows per section" });
   await previewRows.fill("1");
   await previewRows.press("Tab");
   await expect(blockerMethods).toHaveCSS("max-height", "17px");
-  const showAll = page.getByRole("radio", { name: "Full view", exact: true });
-  await showAll.check();
-  for (const section of [blockerProperties, blockerMethods]) {
-    await expect(section.locator(".uml-member")).toHaveCount(10);
+  await expect(page.getByRole("radio", { name: "Full view", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await button("Show full view of Blocker").press("Enter");
+  for (const [section, count] of [[blockerProperties, 10], [blockerMethods, 11]] as const) {
+    await expect(section.locator(".uml-member")).toHaveCount(count);
     await expect.poll(() => section.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
   }
-  await page.getByRole("radio", { name: "Preview", exact: true }).check();
+  await button("Collapse Blocker").click();
+  await expect(blocker.locator(".uml-members")).toHaveCount(0);
+  await button("Expand Blocker").click();
   await expect(blockerMethods).toHaveCSS("max-height", "17px");
+  await options.click();
   await page.getByRole("checkbox", { name: "Show associations" }).check();
   await page.getByRole("checkbox", { name: "Show functions" }).uncheck();
   await expect(page.locator(".uml-functions")).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Show functions" }).check();
-  await expect(page.locator(".uml-functions")).toHaveCSS("border-top-style", "dashed");
+  await expect(page.locator(".uml-functions")).toHaveCSS("border-top-style", "solid");
   await page.keyboard.press("Escape");
 
   const edges = page.locator("path[data-uml-relation]");
@@ -476,8 +537,8 @@ test("diagram options control member previews, functions and saved obstacle-awar
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   const saved = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  expect(saved.cardPositions).toEqual(project.cardPositions);
-  expect(saved.umlCardPositions).toEqual(arranged);
+  expect(saved.cardPositions).toEqual(arranged);
+  expect(saved.umlCardPositions).toBeUndefined();
 
   await options.click();
   await inheritance.uncheck();
@@ -485,166 +546,158 @@ test("diagram options control member previews, functions and saved obstacle-awar
   await expect(page.locator('[data-uml-relation="association"]')).toHaveCount(1);
   await inheritance.check();
   await page.keyboard.press("Escape");
-  await button("Diagram view").click();
-  await button("Diagram view").click();
   expect(await positions()).toEqual(arranged);
 
   const reopened = await page.context().newPage();
   await reopened.goto("/#bluek=p1." + Buffer.from(JSON.stringify(saved)).toString("base64url"));
-  await reopened.getByRole("button", { name: "Diagram view", exact: true }).click();
   await reopened.getByRole("button", { name: "Compile", exact: true }).click();
   const reopenedParent = reopened.locator('.uml-file').filter({ has: reopened.locator('[data-uml-class="Parent"]') });
   await expect(reopenedParent).toHaveCSS("left", `${arranged["Parent.kt"].x}px`);
   await expect(reopenedParent).toHaveCSS("top", `${arranged["Parent.kt"].y}px`);
 });
 
-test("UML positions can be shared, split and shared again", async ({ page }) => {
+test("cards are visible before compile and collapse all preserves the shared layout", async ({ page }) => {
   const project = {
     format: "bluek-project",
     version: 1,
-    projectName: "Legacy diagram",
     files: [
-      { fileName: "Parent.kt", source: "open class Parent {}" },
-      { fileName: "Child.kt", source: "class Child : Parent() {}" },
+      { fileName: "Example.kt", source: "class Example(val value: Int = 1) { fun readValue() = value }" },
       { fileName: "Main.kt", source: "fun main() {}" },
     ],
-    cardPositions: { "Parent.kt": { x: 580, y: 80 }, "Child.kt": { x: 100, y: 80 }, "Main.kt": { x: 100, y: 220 } },
+    cardPositions: { "Example.kt": { x: 80, y: 40 }, "Main.kt": { x: 360, y: 40 } },
   };
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const save = async () => {
-    await button("Save").click();
-    const [download] = await Promise.all([
-      page.waitForEvent("download", { timeout: 8000 }),
-      page.getByRole("button", { name: /^Save BlueK project file/ }).click(),
-    ]);
-    const chunks: Buffer[] = [];
-    for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk));
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  };
-  await button("Diagram view").click();
-  await button("Compile").click();
-  const umlParent = page.locator(".uml-file").filter({ has: page.locator('[data-uml-class="Parent"]') });
-  const umlChild = page.locator(".uml-file").filter({ has: page.locator('[data-uml-class="Child"]') });
-  const emptySections = umlChild.locator(".uml-members");
-  await expect(emptySections).toHaveCount(2);
-  for (const section of await emptySections.all()) {
-    await expect(section).toBeEmpty();
-    await expect(section).toHaveCSS("height", "17px");
-  }
-  const umlMain = page.locator(".uml-file").filter({ has: page.locator(".uml-functions") });
-  await expect(umlParent).toHaveCSS("left", "580px");
-  await expect(umlParent).toHaveCSS("top", "80px");
-  await expect(umlMain).toHaveCSS("top", "220px");
-  expect((await save()).umlCardPositions).toBeUndefined();
+  const example = page.locator('.classcard[aria-label="Example"]');
+  const main = page.locator('.classcard[aria-label="Main"]');
+  await expect(example).toBeVisible();
+  await expect(main).toBeVisible();
+  await expect(main.locator(".uml-title small")).toHaveText("«functions»");
+  await expect(example.locator("article")).toHaveCSS("background-color", "rgb(246, 217, 170)");
+  await expect(example).toHaveClass(/\buncompiled\b/);
+  await expect(example).toHaveAccessibleDescription("Compilation required");
+  await expect(example.locator("article")).toHaveCSS("background-image", /^repeating-linear-gradient/);
+  await expect(example.locator(".uml-title b")).toHaveCSS("background-color", "rgb(246, 217, 170)");
+  await expect(button("Expand Example")).toHaveCount(0);
 
-  const dragParent = async (delta: number) => {
-    const title = (await umlParent.getByRole("button", { name: "Parent", exact: true }).boundingBox())!;
-    const x = title.x + title.width / 2;
-    const y = title.y + title.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + delta, y, { steps: 6 });
-    await page.mouse.up();
-  };
-  const shared = page.getByRole("checkbox", { name: "Share positions with class cards" });
-  await dragParent(40);
-  await expect(umlParent).toHaveCSS("left", "620px");
-  const sharedCards = { ...project.cardPositions, "Parent.kt": { x: 620, y: 80 } };
-  const coupled = await save();
-  expect(coupled.cardPositions).toEqual(sharedCards);
-  expect(coupled.umlCardPositions).toBeUndefined();
-
-  await button("Diagram options").click();
-  await expect(shared).toBeChecked();
-  await shared.uncheck();
-  await page.keyboard.press("Escape");
-  expect((await save()).umlCardPositions).toEqual(sharedCards);
-  await dragParent(40);
-  await expect(umlParent).toHaveCSS("left", "660px");
-  expect((await save()).cardPositions).toEqual(sharedCards);
-
-  await button("Diagram options").click();
-  await button("Arrange diagram").click();
-  await expect(umlParent).toHaveCSS("left", "80px");
-  await expect(umlParent).toHaveCSS("top", "0px");
-  await dragParent(80);
-  await expect(umlParent).toHaveCSS("left", "160px");
-  const moved = await save();
-  expect(moved.cardPositions).toEqual(sharedCards);
-  expect(moved.umlCardPositions).toMatchObject({
-    "Parent.kt": { x: 160, y: 0 },
-    "Child.kt": { x: 80, y: expect.any(Number) },
-  });
-
-  await button("Diagram options").click();
-  await shared.check();
-  await page.keyboard.press("Escape");
-  await expect(umlParent).toHaveCSS("left", "160px");
-  await expect(umlParent).toHaveCSS("top", "0px");
-  const transferred = await save();
-  expect(transferred.umlCardPositions).toBeUndefined();
-  expect(transferred.cardPositions).toEqual(moved.umlCardPositions);
-  await button("Diagram options").click();
-  await expect(shared).toBeChecked();
-  await button("Arrange diagram").click();
-  await button("Diagram options").click();
-  await expect(shared).not.toBeChecked();
-});
-
-test("compact auto-layout and later dragging persist independently of UML", async ({ page }) => {
-  const project = {
-    format: "bluek-project",
-    version: 1,
-    projectName: "Manual compact position",
-    files: [
-      { fileName: "Parent.kt", source: "open class Parent {}" },
-      { fileName: "Child.kt", source: "class Child : Parent() {}" },
-    ],
-    cardPositions: { "Parent.kt": { x: 520, y: 80 }, "Child.kt": { x: 400, y: 300 } },
-    umlCardPositions: { "Parent.kt": { x: 80, y: 20 }, "Child.kt": { x: 80, y: 180 } },
-  };
-  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
-  const button = (name: string) => page.getByRole("button", { name, exact: true });
-  const parent = button("Parent");
-  await expect(parent).toHaveCSS("left", "520px");
-  await button("Diagram options").click();
-  await button("Arrange diagram").click();
-  await expect(parent).toHaveCSS("left", "80px");
-  const child = button("Child");
-  const arrangedChild = await child.evaluate(el => ({
-    x: parseFloat((el as HTMLElement).style.left),
-    y: parseFloat((el as HTMLElement).style.top),
-  }));
-  expect(arrangedChild).not.toEqual(project.cardPositions["Child.kt"]);
-  await button("Diagram view").click();
-  await button("Diagram view").click();
-  await expect(parent).toHaveCSS("left", "80px");
-  await expect(child).toHaveCSS("left", `${arrangedChild.x}px`);
-  await expect(child).toHaveCSS("top", `${arrangedChild.y}px`);
-  const bounds = (await parent.boundingBox())!;
+  const bounds = (await example.boundingBox())!;
+  expect(bounds.height).toBeGreaterThanOrEqual(60);
+  const mainBounds = (await main.boundingBox())!;
   const x = bounds.x + bounds.width / 2;
   const y = bounds.y + 20;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + 80, y + 40, { steps: 6 });
+  await page.mouse.move(x + 40, y + 40, { steps: 6 });
   await page.mouse.up();
-  await expect(parent).toHaveCSS("left", "160px");
-  await button("Diagram view").click();
-  await button("Diagram view").click();
-  await expect(parent).toHaveCSS("left", "160px");
-  await expect(parent).toHaveCSS("top", "40px");
-  await expect(child).toHaveCSS("left", `${arrangedChild.x}px`);
-  await button("Save").click();
-  const [download] = await Promise.all([
-    page.waitForEvent("download", { timeout: 8000 }),
-    page.getByRole("button", { name: /^Save BlueK project file/ }).click(),
-  ]);
-  const chunks: Buffer[] = [];
-  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk));
-  const saved = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-  expect(saved.cardPositions).toEqual({ "Parent.kt": { x: 160, y: 40 }, "Child.kt": arrangedChild });
-  expect(saved.umlCardPositions).toEqual(project.umlCardPositions);
+  await expect(example).toHaveCSS("left", "120px");
+  await expect(example).toHaveCSS("top", "80px");
+
+  await button("Compile").click();
+  await expect(button("Expand Example")).toHaveAttribute("aria-expanded", "false");
+  await expect(button("Expand Main")).toHaveAttribute("aria-expanded", "false");
+  await expect(example).toHaveCSS("left", "120px");
+  await expect(example).toHaveCSS("top", "80px");
+  await expect(main).toHaveCSS("left", "360px");
+  await expect(example).not.toHaveClass(/\buncompiled\b/);
+  await expect(example.locator("article")).toHaveCSS("background-image", "none");
+  await expect(example.locator("article")).toHaveCSS("background-color", "rgb(246, 217, 170)");
+  expect((await example.boundingBox())!.width).toBe(bounds.width);
+  expect((await example.boundingBox())!.height).toBe(bounds.height);
+  expect((await main.boundingBox())!.width).toBe(mainBounds.width);
+  expect((await main.boundingBox())!.height).toBe(mainBounds.height);
+  await expect(page.locator(".uml-member")).toHaveCount(0);
+
+  const cardZIndex = async (card: typeof example) =>
+    Number(await card.evaluate(element => getComputedStyle(element).zIndex));
+  await button("Main").click();
+  expect(await cardZIndex(main)).toBeGreaterThan(await cardZIndex(example));
+  await button("Expand Example").click();
+  expect(await cardZIndex(example)).toBeGreaterThan(await cardZIndex(main));
+  await expect(button("value: Int")).toBeVisible();
+  await expect(button("main()")).toHaveCount(0);
+  await button("Expand Main").press("Enter");
+  expect(await cardZIndex(main)).toBeGreaterThan(await cardZIndex(example));
+  await expect(button("main()")).toBeVisible();
+  await button("value: Int").click();
+  expect(await cardZIndex(example)).toBeGreaterThan(await cardZIndex(main));
+  await button("main()").click();
+  expect(await cardZIndex(main)).toBeGreaterThan(await cardZIndex(example));
+  await button("readValue(): Int").click();
+  expect(await cardZIndex(example)).toBeGreaterThan(await cardZIndex(main));
+  await button("Diagram options").click();
+  await button("Collapse all").click();
+  await expect(button("Expand Example")).toHaveAttribute("aria-expanded", "false");
+  await expect(button("Expand Main")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".uml-member")).toHaveCount(0);
+  await expect(example).toHaveCSS("left", "120px");
+  await expect(example).toHaveCSS("top", "80px");
+  await expect(main).toHaveCSS("left", "360px");
+  await button("Expand Main").click();
+  await expect(button("main()")).toBeVisible();
+  await expect(button("value: Int")).toHaveCount(0);
+
+  const zoom = page.getByRole("combobox", { name: "Diagram zoom" });
+  const readme = page.locator(".readme-card");
+  const readmeBounds = await readme.boundingBox();
+  const collapsedBounds = (await example.boundingBox())!;
+  const title = example.locator(".uml-title");
+  const titleSize = () => title.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  const defaultTitleSize = await titleSize();
+  await button("Diagram options").click();
+  await zoom.selectOption("150");
+  await page.keyboard.press("Escape");
+  const zoomed = (await example.boundingBox())!;
+  expect(zoomed.width).toBeGreaterThan(collapsedBounds.width);
+  expect(zoomed.width).toBeLessThan(collapsedBounds.width * 1.5);
+  expect(zoomed.height).toBeGreaterThan(collapsedBounds.height);
+  expect(zoomed.x).toBe(collapsedBounds.x);
+  expect(zoomed.y).toBe(collapsedBounds.y);
+  expect(await readme.boundingBox()).toEqual(readmeBounds);
+  await expect.poll(titleSize).toBeCloseTo(defaultTitleSize * 1.5);
+  const zoomedX = zoomed.x + zoomed.width / 2;
+  const zoomedY = zoomed.y + zoomed.height / 2;
+  await page.mouse.move(zoomedX, zoomedY);
+  await page.mouse.down();
+  await page.mouse.move(zoomedX + 40, zoomedY + 20, { steps: 6 });
+  await page.mouse.up();
+  await expect(example).toHaveCSS("left", "160px");
+  await expect(example).toHaveCSS("top", "100px");
+
+  await button("Diagram options").click();
+  await zoom.selectOption("50");
+  await page.keyboard.press("Escape");
+  const zoomedOut = (await example.boundingBox())!;
+  expect(zoomedOut.width).toBeLessThan(collapsedBounds.width);
+  expect(zoomedOut.width).toBeGreaterThan(collapsedBounds.width / 2);
+  expect(await readme.boundingBox()).toEqual(readmeBounds);
+  await expect(example).toHaveCSS("left", "160px");
+  await expect(example).toHaveCSS("top", "100px");
+});
+
+test("a functions-only diagram uses plain titles and solid borders", async ({ page }) => {
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    files: [{ fileName: "Main.kt", source: "fun main() {}" }],
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  const card = page.locator('.classcard[aria-label="Main"] .uml-functions');
+  await expect(card).toBeVisible();
+  await expect(card.locator(".uml-title")).toHaveText("Main");
+  await expect(card).toHaveCSS("border-top-style", "solid");
+
+  await page.getByRole("button", { name: "Compile", exact: true }).click();
+  const expand = page.getByRole("button", { name: "Expand Main", exact: true });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expect(card.locator(".uml-title")).toHaveText("Main");
+  await expect(card).toHaveCSS("border-top-style", "solid");
+  const collapsedWidth = (await card.boundingBox())!.width;
+  await expand.click();
+  await expect(card.getByRole("button", { name: "main()", exact: true })).toBeVisible();
+  expect((await card.boundingBox())!.width).toBe(collapsedWidth);
+  await expect(card).toHaveCSS("background-color", "rgb(230, 236, 239)");
+  await expect(card.locator(".uml-header")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(card.locator(".uml-title")).toHaveText("Main");
 });
 
 test("the diagram can scroll past the right and bottom edges of its cards", async ({ page }) => {
@@ -672,7 +725,6 @@ test("the diagram can scroll past the right and bottom edges of its cards", asyn
     expect(space.bottom).toBeGreaterThanOrEqual(28);
   };
   await checkTrailingSpace();
-  await page.getByRole("button", { name: "Diagram view", exact: true }).click();
   await page.getByRole("button", { name: "Compile", exact: true }).click();
   await expect(page.locator('[data-uml-class="Example"]')).toBeAttached();
   await checkTrailingSpace();

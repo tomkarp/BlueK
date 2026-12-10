@@ -71,9 +71,3 @@ export type ShareLinkDialog = {
 export type NewClassType =
   "class" | "interface" | "open" | "abstract" | "data" | "test" | "functions";
 export type CardPosition = { x: number; y: number };
-export type InheritanceEdge = {
-  id: string;
-  parentId: string;
-  path: string;
-  zIndex: number;
-};

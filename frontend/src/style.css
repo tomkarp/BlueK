@@ -201,8 +201,6 @@ footer{flex:0 0 108px}
   pointer-events: none;
 }
 .classcard.uncompiled{background-image:none}
-.classcard .card-body{border-radius:0 0 10px 10px;flex:auto;min-height:0}
-.classcard.uncompiled .card-body{background:repeating-linear-gradient(135deg,#f5c889 0 13px,#858585 13px 17px,#f5c889 17px 30px)}
 .classcard:active{cursor:grabbing}
 .game-stage{z-index:3}
 .canvas:has(.game-stage) .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;width:calc(60% - 24px);min-height:0;margin:0;display:grid}
@@ -269,9 +267,6 @@ footer{flex:0 0 108px}
 .pane-splitter:after{border-top:1px solid #777;border-bottom:1px solid #777;width:38px;height:4px;top:9px}
 .pane-splitter:hover,.pane-splitter:focus-visible{background:#c8c8c8}
 .pane-splitter:hover:before,.pane-splitter:focus-visible:before,.pane-splitter:active:before{background:#aaa;border-color:#666}
-.card-header{border-bottom:2px solid #333;flex-direction:column;flex:none;justify-content:center;align-items:center;min-height:0;display:flex}
-.classcard .card-header small{height:auto;padding:7px 6px 0;font-size:16px;line-height:18px}
-.classcard .card-header strong{overflow-wrap:anywhere;border:0;max-width:100%;padding:2px 8px 7px;font-size:20px;line-height:28px}
 .codepad-history{flex:auto;min-height:0;overflow:auto;height:auto!important}
 .codepad-context-menu{z-index:25;background:#fff;border:1px solid #aaa;min-width:190px;position:fixed;box-shadow:2px 4px 12px #777}
 .codepad-context-menu button{text-align:left;cursor:pointer;background:#fff;border:0;border-bottom:1px solid #ddd;width:100%;margin:0;padding:10px 14px;font-size:15px;display:block}
@@ -415,12 +410,6 @@ to{left:71%}
 .lower.codepad-collapsed .codepad-toggle{grid-column:2;position:relative;top:auto;left:auto;right:auto;transform:none}
 .lower.codepad-collapsed .codepad-toggle:after{border-left:0;border-right:12px solid #aaa}
 .lower{grid-template-columns:minmax(90px, var(--bench-width,60%)) 14px minmax(90px, 1fr)}
-.inheritance-edge{pointer-events:none;width:100%;height:100%;position:absolute;inset:0;overflow:visible}
-.inheritance-edge .inheritance-shaft{stroke:#555;stroke-width:1.5px;fill:none;stroke-linecap:butt}
-.inheritance-edge marker{overflow:visible}
-.dark .inheritance-edge .inheritance-shaft{stroke:#d3d3d3}
-.dark .inheritance-edge marker path{stroke:#d3d3d3;fill:#252526}
-.inheritance-edge marker path{fill:#faf9f4;stroke:#555;stroke-width:1.7px;stroke-linejoin:miter;transform-box:fill-box;transform-origin:100%;transform:scale(1.15)}
 .cards{z-index:auto}
 .classcard.inheritance-selected{outline-offset:3px;outline:3px solid #168fbd}
 .inheritance-mode-hint{z-index:100;color:#075b70;text-align:center;pointer-events:none;background:#eefaff;border:1px solid #168fbd;border-radius:6px;max-width:calc(100% - 24px);padding:8px 12px;font-size:14px;font-weight:600;position:absolute;top:12px;left:50%;transform:translate(-50%);box-shadow:0 2px 8px #0002}
@@ -925,9 +914,6 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .toolbar-action-icon svg{width:22px;height:22px}
 .project-title{padding:6px 8px;font-size:14px}
 .classcard,.canvas:has(.game-stage) .classcard{border-radius:10px;width:180px;height:108px}
-.classcard .card-header small{padding:6px 6px 0;font-size:14px;line-height:16px}
-.classcard .card-header strong{padding:2px 8px 6px;font-size:16px;line-height:24px}
-.classcard:not(:has(.card-header small)) .card-header strong{padding-top:8px;padding-bottom:8px}
 .card-menu{width:24px;height:20px;font-size:16px;line-height:14px;top:6px;right:8px}
 .bench-items{gap:20px;padding:12px}
 .object{border-radius:28px;width:144px;height:88px;padding:16px 8px;font-size:16px}
@@ -937,7 +923,6 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .classcard.test-card{background:#c9e2b6;border-color:#356035}
 .classcard.attached-test,.classcard.attached-test:active{cursor:pointer}
 .classcard.hidden-test-card{visibility:hidden;pointer-events:none}
-.classcard.test-card.uncompiled .card-body{background:repeating-linear-gradient(135deg,#c9e2b6 0 13px,#858585 13px 17px,#c9e2b6 17px 30px)}
 .sidebar-testing{flex:none}
 .sidebar .sidebar-testing-toggle{cursor:pointer;color:#999;justify-content:center;align-items:center;height:32px;padding:0;list-style:none;display:flex}
 .sidebar .sidebar-testing-toggle::-webkit-details-marker{display:none}
@@ -1241,7 +1226,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .dark .share-action-section+.share-action-section{border-color:#555}
 .new-project-dialog h4{margin:12px 0 4px}
 
-.toolbar .diagram-view-button svg path:last-child,
+.toolbar .diagram-options-button svg path:last-child,
 .toolbar .terminal-toolbar-button svg path:last-child { fill: none; stroke: currentColor; }
 .uml-status {
   position: absolute;
@@ -1258,7 +1243,9 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 }
 .dark .uml-status { background: #303034; }
 .classcard.uml-file {
-  width: 244px;
+  --uml-min-card-width: clamp(170px, calc(200px + 78px * (var(--diagram-scale) - 1)), 278px);
+  width: var(--uml-min-card-width);
+  min-width: var(--uml-min-card-width);
   height: auto;
   touch-action: auto;
   border: 0;
@@ -1268,18 +1255,29 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   gap: 8px;
   text-align: left;
 }
-.classcard.uml-file.uml-full {
+.classcard.uml-file:has(> [data-uml-view="full"]) {
   width: max-content;
-  min-width: 244px;
+}
+.uml-file > article[data-uml-view] {
+  width: var(--uml-min-card-width);
+}
+.uml-file > article[data-uml-view="full"] {
+  width: max-content;
+  min-width: var(--uml-min-card-width);
   max-width: min(720px, 80vw);
 }
 .uml-file article {
-  border: 1px solid #6c5135;
-  border-radius: 0;
-  background: #fff3da;
+  --uml-card-border: #6c5135;
+  border: 1px solid var(--uml-card-border);
+  --uml-card-color: #f6d9aa;
+  background-color: var(--uml-card-color);
   box-shadow: 1px 2px 3px #0002;
 }
-.uml-file.test-card article { border-color: #356035; background: #e7f2db; }
+.uml-file.test-card article {
+  --uml-card-border: #356035;
+  --uml-card-color: #e7f2db;
+  background-color: var(--uml-card-color);
+}
 .uml-file .uml-title, .uml-file .uml-member {
   display: block;
   width: 100%;
@@ -1291,39 +1289,81 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.uml-header { position: relative; }
-.uml-file .uml-title { padding: 6px 25px; text-align: center; cursor: grab; touch-action: none; }
+.uml-header {
+  --uml-title-height: clamp(46px, calc(58px + 24px * (var(--diagram-scale) - 1)), 82px);
+  position: relative;
+}
+.uml-file.uncompiled article {
+  background-image: repeating-linear-gradient(135deg, rgb(36 36 36 / 24%) 0 2px, transparent 2px 10px);
+}
+.uml-file.uncompiled .uml-title :is(b, small) {
+  justify-self: center;
+  max-width: 100%;
+  background-color: var(--uml-card-color);
+  box-shadow: -3px 0 var(--uml-card-color), 3px 0 var(--uml-card-color);
+}
+.uml-file .uml-title {
+  display: grid;
+  align-content: center;
+  min-height: var(--uml-title-height);
+  padding: 6px 25px;
+  font: calc(.9rem * var(--diagram-scale))/1.2 Arial, sans-serif;
+  text-align: center;
+  cursor: grab;
+  touch-action: none;
+}
 .uml-file .uml-collapse {
   position: absolute;
-  inset-inline-end: 3px;
-  top: 50%;
+  inset-inline-start: 3px;
+  top: calc(var(--uml-title-height) / 2);
   transform: translateY(-50%);
+  display: grid;
+  place-items: center;
   width: 22px;
   height: 22px;
   padding: 0;
   border: 0;
   background: transparent;
   color: color-mix(in srgb, currentColor 65%, transparent);
-  font: 12px/1 Arial, sans-serif;
+}
+.uml-file .uml-functions .uml-title { padding-inline: 8px; }
+.uml-file .uml-functions .uml-collapse { top: calc(6px + .45rem * var(--diagram-scale)); }
+.uml-file .uml-collapse::before,
+.uml-file [data-uml-view="preview"] .uml-collapse::after {
+  grid-area: 1 / 1;
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.uml-file [data-uml-view="preview"] .uml-collapse::before {
+  transform: translateY(-4px) rotate(45deg);
+}
+.uml-file [data-uml-view="preview"] .uml-collapse::after {
+  transform: rotate(45deg);
+}
+.uml-file [data-uml-view="full"] .uml-collapse::before {
+  transform: translateY(2px) rotate(225deg);
 }
 .uml-file .uml-collapse:hover,
 .uml-file .uml-collapse:focus-visible { color: inherit; background: #0001; }
-.uml-title b { font-size: calc(1em * var(--uml-font-scale)); }
-.uml-title small { display: block; height: auto; padding: 0; font-size: calc(.75rem * var(--uml-font-scale)); }
+.uml-title small { display: block; height: auto; padding: 0; font-size: calc(.75rem * var(--diagram-scale)); }
 .uml-members {
-  --uml-row-height: calc(max(16px, 1rem) * var(--uml-font-scale));
+  --uml-row-height: calc(max(16px, 1rem) * var(--diagram-scale));
   min-height: calc(var(--uml-row-height) + 1px);
   max-height: calc(var(--uml-visible-rows) * var(--uml-row-height) + 1px);
   padding: 0;
   display: grid;
   grid-template-columns: minmax(max-content, 100%);
   overflow: auto;
-  border-top: 1px solid #6c5135;
+  border-top: 1px solid var(--uml-card-border);
 }
-.uml-full .uml-members { max-height: none; }
+[data-uml-view="full"] .uml-members { max-height: none; }
 .uml-file .uml-member {
   padding: 0 7px;
-  font: calc(.75rem * var(--uml-font-scale))/var(--uml-row-height) monospace;
+  font: calc(.75rem * var(--diagram-scale))/var(--uml-row-height) monospace;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -1350,19 +1390,10 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   stroke: var(--uml-background);
   stroke-width: 4px;
   paint-order: stroke;
-  font: calc(12px * var(--uml-font-scale)) monospace;
+  font: calc(12px * var(--diagram-scale)) monospace;
 }
 
 
-.diagram-switch { display: flex; flex: none; }
-.toolbar .diagram-switch .diagram-view-button { border-radius: 6px 0 0 6px; }
-.toolbar .diagram-switch .diagram-options-button {
-  flex: 0 0 24px;
-  width: 24px;
-  border-left: 0;
-  border-radius: 0 6px 6px 0;
-}
-.toolbar .diagram-options-button svg { width: 14px; height: 14px; }
 .diagram-options {
   position: fixed;
   inset: auto;
@@ -1394,22 +1425,12 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .toolbar .diagram-options label input { opacity: 1; position: static; inset: auto; width: auto; height: auto; margin: 0; }
 .toolbar .diagram-options .diagram-limit input { width: 4.5em; }
 .dark .diagram-options { color-scheme: dark; }
-.diagram-options fieldset { margin: 6px 0; padding: 5px 0; border: 0; border-block: 1px solid #8886; }
-.diagram-detail-options { display: flex; flex-wrap: wrap; column-gap: 16px; }
 .diagram-options .diagram-limit { justify-content: space-between; }
 .diagram-layout-actions { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
 .dark .diagram-options { background: #303034; color: #eee; border-color: #626268; }
 .dark .diagram-layout-actions button { background: #404047; border-color: #626268; color: inherit; }
-.uml-file .uml-functions { background: #edf0f2; border: 1px dashed #626a73; }
-.uml-file .uml-functions .uml-members { border-color: #949ca5; }
-.uml-member-disclosures { display: flex; border-top: 1px solid #6c513533; }
-.uml-member-disclosure {
-  padding: 1px 7px;
-  border: 0;
-  background: #00000008;
-  color: inherit;
-  font-size: calc(.73rem * var(--uml-font-scale));
-  text-align: left;
-  cursor: pointer;
+.uml-file .uml-functions {
+  --uml-card-border: #626a73;
+  --uml-card-color: #e6ecef;
+  background-color: var(--uml-card-color);
 }
-.uml-member-disclosure:hover, .uml-member-disclosure:focus-visible { background: #0001; }
