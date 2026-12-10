@@ -7,7 +7,7 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
     version: 1,
     projectName: "Diagram example",
     files: [
-      { fileName: "Parent.kt", source: "open class Parent { fun echo(value: List<Int>): List<Int> = value }" },
+      { fileName: "Parent.kt", source: "open class Parent { fun echo(value: List<Int>): List<Int> = value; fun reset() {} }" },
       { fileName: "Child.kt", source: "class Child(val friend: Friend) : Parent()" },
       { fileName: "Friend.kt", source: "class Friend" },
       { fileName: "Main.kt", source: "fun main() {}\nfun first() {}\nfun second() {}\nfun third() {}\nfun fourth() {}" },

@@ -174,6 +174,23 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   absent from exported diagrams. Typecheck, i18n, and all 11 Chromium UML
   and export cases passed. The first run used an outdated accessible
   description assertion. Manual visual acceptance was not performed.
+- GUI-170 (2026-12-10): Class and function card headers are 64 px when
+  collapsed and 48 px in preview and full view at 100% zoom. Typecheck
+  and all 11 Chromium UML and diagram export cases passed. The sandboxed
+  run could not bind the test server. Manual visual acceptance was not
+  performed.
+- GUI-170 (2026-12-10): Collapsed class and function cards match the
+  height of an expanded class with two empty member sections. Chromium
+  verifies equal heights for an empty class and stable chevron positions
+  across all three views for both card types. Typecheck and nine UML
+  cases passed. The first export run failed because the sample parent
+  no longer changed height. Both export cases passed after adding a
+  second method to that test fixture. Manual visual acceptance was not
+  performed.
+- GUI-170 (2026-12-10): Function cards retain their collapsed height as a
+  minimum when expanded. Chromium verifies equal heights with a single
+  function in preview and full view. Typecheck and all 11 Chromium UML
+  and export cases passed. Manual visual acceptance was not performed.
 - GUI-170 (2026-12-10, BlueK-Feedback #48): Expanded UML cards show
   parameterized constructors above methods and omit parameterless constructors.
   Typecheck and all 11 Chromium UML and diagram export cases passed, including

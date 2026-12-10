@@ -1267,6 +1267,10 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   max-width: min(720px, 80vw);
 }
 .uml-file article {
+  --uml-expanded-title-height: clamp(36px, calc(48px + 24px * (var(--diagram-scale) - 1)), 72px);
+  --uml-row-height: calc(max(16px, 1rem) * var(--diagram-scale));
+  --uml-empty-section-height: calc(var(--uml-row-height) + 1px);
+  --uml-collapsed-title-height: calc(var(--uml-expanded-title-height) + 2 * var(--uml-empty-section-height));
   --uml-card-border: #6c5135;
   border: 1px solid var(--uml-card-border);
   --uml-card-color: #f6d9aa;
@@ -1290,8 +1294,12 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   overflow-wrap: anywhere;
 }
 .uml-header {
-  --uml-title-height: clamp(46px, calc(58px + 24px * (var(--diagram-scale) - 1)), 82px);
+  --uml-title-height: var(--uml-collapsed-title-height);
   position: relative;
+}
+[data-uml-view="preview"] > .uml-header,
+[data-uml-view="full"] > .uml-header {
+  --uml-title-height: var(--uml-expanded-title-height);
 }
 .uml-file.uncompiled article {
   background-image: repeating-linear-gradient(135deg, rgb(36 36 36 / 24%) 0 2px, transparent 2px 10px);
@@ -1315,7 +1323,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .uml-file .uml-collapse {
   position: absolute;
   inset-inline-start: 3px;
-  top: calc(var(--uml-title-height) / 2);
+  top: calc(var(--uml-expanded-title-height) / 2);
   transform: translateY(-50%);
   display: grid;
   place-items: center;
@@ -1351,8 +1359,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .uml-file .uml-collapse:focus-visible { color: inherit; background: #0001; }
 .uml-title small { display: block; height: auto; padding: 0; font-size: calc(.75rem * var(--diagram-scale)); }
 .uml-members {
-  --uml-row-height: calc(max(16px, 1rem) * var(--diagram-scale));
-  min-height: calc(var(--uml-row-height) + 1px);
+  min-height: var(--uml-empty-section-height);
   max-height: calc(var(--uml-visible-rows) * var(--uml-row-height) + 1px);
   padding: 0;
   display: grid;
@@ -1430,6 +1437,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .dark .diagram-options { background: #303034; color: #eee; border-color: #626268; }
 .dark .diagram-layout-actions button { background: #404047; border-color: #626268; color: inherit; }
 .uml-file .uml-functions {
+  min-height: calc(var(--uml-collapsed-title-height) + 2px);
   --uml-card-border: #626a73;
   --uml-card-color: #e6ecef;
   background-color: var(--uml-card-color);

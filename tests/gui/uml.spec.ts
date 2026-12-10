@@ -61,11 +61,13 @@ test("the unified diagram derives relationships and editor links from the compil
   await expect(page.locator(".uml-members")).toHaveCount(0);
   const orderWidth = () => order.evaluate(card => card.getBoundingClientRect().width);
   const collapsedWidth = await orderWidth();
+  await expect(order.locator(".uml-header")).toHaveCSS("height", "82px");
   await button("Expand Order").click();
   await button("Expand Customer").click();
   expect(await orderWidth()).toBe(collapsedWidth);
   await expect(order).toHaveCSS("background-color", "rgb(246, 217, 170)");
   await expect(order.locator(".uml-header")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(order.locator(".uml-header")).toHaveCSS("height", "48px");
   const customerSections = customer.locator(".uml-members");
   await expect(customerSections).toHaveCount(2);
   await expect(customerSections.first()).toHaveText("name: String");
@@ -99,6 +101,7 @@ test("the unified diagram derives relationships and editor links from the compil
   const cardPosition = (await order.boundingBox())!;
   expect(chevronPosition.x - cardPosition.x).toBeLessThan(10);
   await button("Show full view of Order").click();
+  await expect(order.locator(".uml-header")).toHaveCSS("height", "48px");
   expect(await orderChevron.boundingBox()).toEqual(chevronPosition);
   await expect(customerSections.last()).toHaveCSS("max-height", "49px");
   await button("Diagram options").click();
@@ -691,13 +694,26 @@ test("a functions-only diagram uses plain titles and solid borders", async ({ pa
   await expect(expand).toHaveAttribute("aria-expanded", "false");
   await expect(card.locator(".uml-title")).toHaveText("Main");
   await expect(card).toHaveCSS("border-top-style", "solid");
-  const collapsedWidth = (await card.boundingBox())!.width;
+  const { width: collapsedWidth, height: collapsedHeight } = (await card.boundingBox())!;
+  await expect(card.locator(".uml-header")).toHaveCSS("height", "82px");
+  const chevron = card.locator(".uml-collapse");
+  const chevronBounds = await chevron.boundingBox();
   await expand.click();
   await expect(card.getByRole("button", { name: "main()", exact: true })).toBeVisible();
   expect((await card.boundingBox())!.width).toBe(collapsedWidth);
+  expect((await card.boundingBox())!.height).toBe(collapsedHeight);
   await expect(card).toHaveCSS("background-color", "rgb(230, 236, 239)");
   await expect(card.locator(".uml-header")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(card.locator(".uml-header")).toHaveCSS("height", "48px");
   await expect(card.locator(".uml-title")).toHaveText("Main");
+  expect(await chevron.boundingBox()).toEqual(chevronBounds);
+  await chevron.click();
+  await expect(card).toHaveAttribute("data-uml-view", "full");
+  expect((await card.boundingBox())!.height).toBe(collapsedHeight);
+  expect(await chevron.boundingBox()).toEqual(chevronBounds);
+  await chevron.click();
+  await expect(card).toHaveAttribute("data-uml-view", "collapsed");
+  expect(await chevron.boundingBox()).toEqual(chevronBounds);
 });
 
 test("the diagram can scroll past the right and bottom edges of its cards", async ({ page }) => {
@@ -728,4 +744,14 @@ test("the diagram can scroll past the right and bottom edges of its cards", asyn
   await page.getByRole("button", { name: "Compile", exact: true }).click();
   await expect(page.locator('[data-uml-class="Example"]')).toBeAttached();
   await checkTrailingSpace();
+  const card = page.locator('[data-uml-class="Example"]');
+  const chevron = card.locator(".uml-collapse");
+  const collapsedHeight = (await card.boundingBox())!.height;
+  const chevronBounds = await chevron.boundingBox();
+  for (const view of ["preview", "full", "collapsed"]) {
+    await chevron.click();
+    await expect(card).toHaveAttribute("data-uml-view", view);
+    expect((await card.boundingBox())!.height).toBe(collapsedHeight);
+    expect(await chevron.boundingBox()).toEqual(chevronBounds);
+  }
 });
