@@ -594,6 +594,8 @@
     bind:showPrivateElements={project.showPrivateElements}
     bind:umlFullMembers={project.umlFullMembers}
     bind:umlMemberLimit={project.umlMemberLimit}
+    umlFontScale={ui.umlFontScale}
+    setUmlFontScale={ui.setUmlFontScale}
     autoLayout={() => classDiagram?.autoLayout()}
     setSharedDiagramPositions={project.setSharedDiagramPositions}
     sharedDiagramPositions={project.umlCardPositions === undefined}
@@ -646,6 +648,7 @@
           showPrivateElements={project.showPrivateElements}
           umlFullMembers={project.umlFullMembers}
           umlMemberLimit={project.umlMemberLimit}
+          umlFontScale={ui.umlFontScale}
           applyAutoLayout={project.applyAutoLayout}
           diagramView={project.diagramView}
           showAssociations={project.showAssociations}

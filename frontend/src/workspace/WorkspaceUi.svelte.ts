@@ -5,6 +5,8 @@ export type TerminalClearSettings = Record<TerminalClearTrigger, boolean>;
 const terminalSettingsKey = "bluek-terminal-auto-clear";
 const uiSettingsKey = "bluek-ui-settings";
 
+export const umlFontScales = [75, 100, 125, 150, 175, 200] as const;
+
 export class WorkspaceUi {
   dialogError = $state("");
   selectedObjectId = $state("");
@@ -16,6 +18,7 @@ export class WorkspaceUi {
   benchWidth: number | null = $state(null);
   benchOpen = $state(true);
   settingsNotice = $state(false);
+  umlFontScale = $state(100);
   editorFontSize = $state(16);
   terminalFontSize = $state(14);
   vimMode = $state(false);
@@ -60,6 +63,7 @@ export class WorkspaceUi {
       if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
       const values = saved as Record<string, unknown>;
       this.darkMode = values.darkMode === true;
+      this.umlFontScale = umlFontScales.find(scale => scale === values.umlFontScale) ?? 100;
       this.vimMode = values.vimMode === true;
       this.editorFontSize =
         typeof values.editorFontSize === "number" &&
@@ -85,6 +89,7 @@ export class WorkspaceUi {
         uiSettingsKey,
         JSON.stringify({
           darkMode: this.darkMode,
+          umlFontScale: this.umlFontScale,
           vimMode: this.vimMode,
           editorFontSize: this.editorFontSize,
           terminalFontSize: this.terminalFontSize,
@@ -96,6 +101,10 @@ export class WorkspaceUi {
   };
   setDarkMode = (enabled: boolean) => {
     this.darkMode = enabled;
+    this.saveUiSettings();
+  };
+  setUmlFontScale = (scale: number) => {
+    this.umlFontScale = scale;
     this.saveUiSettings();
   };
   setEditorFontSize = (size: number) => {

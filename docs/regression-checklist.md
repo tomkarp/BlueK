@@ -153,6 +153,19 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   of a lower class, avoids the intervening subclass, and has room between
   the two tips at the common superclass. Manual visual acceptance was not
   performed.
+- GUI-170 (2026-12-10): Diagram options scale UML text from 75% to 200%,
+  defaulting to 100%. The browser remembers the choice, and SVG and PNG
+  use the rendered font sizes. Chromium and WebKit each passed 18 UML,
+  export, localization and offline cases. Typecheck and i18n checks passed.
+  The first sandboxed run could not bind the test server. Firefox could not
+  open its temporary profile on either attempt. Manual visual acceptance
+  was not performed.
+- GUI-170 (2026-12-10): Each UML class or function card can collapse
+  independently to its title. Chromium passed 18 focused cases and WebKit
+  passed 11 UML and export cases. The export case checks keyboard and pointer
+  toggles, retained relationships, and hidden members in the SVG.
+  Typecheck and i18n checks passed. The resting controls were visually
+  inspected in German with an expanded class and a collapsed function card.
 - The Kotlite and Svelte builds, typecheck, i18n, Svelte Runes, and all 47
   interface cases passed. The affected Debugger and BluePlay GUI checks passed
   in Chromium (19/19). The runtime-state smoke stops at an obsolete

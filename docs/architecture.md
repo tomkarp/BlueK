@@ -86,7 +86,8 @@ Supporting modules:
   project file IDs. Class and member locations come from Kotlite. The diagram
   keeps its last successful projection for the current document when the
   runtime is invalidated. Diagram visibility and member controls are
-  window-local presentation state.
+  window-local presentation state. WorkspaceUi stores the UML font scale
+  with browser UI preferences. Diagram export uses the rendered font sizes.
   `mainEntries.ts`: entry points from metadata, not source text.
 - `diagramExport.ts`: snapshots visible diagram cards and routed paths in
   canvas coordinates, including content outside the scroll viewport. The

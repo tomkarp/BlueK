@@ -18,6 +18,7 @@
     showPrivateElements: boolean;
     umlFullMembers: boolean;
     umlMemberLimit: number;
+    umlFontScale: number;
     applyAutoLayout: (positions: Record<string, CardPosition>) => void;
     classes: readonly ClassMeta[];
     compiledCurrent: boolean;
@@ -57,6 +58,7 @@
     showPrivateElements,
     umlFullMembers,
     umlMemberLimit,
+    umlFontScale,
     applyAutoLayout,
     classes,
     compiledCurrent,
@@ -82,17 +84,17 @@
     openReadme,
   }: Props = $props();
   const markerId = $props.id();
-  // Expansion belongs to the current document and is independent of card layout.
-  let cardExpansion = $state.raw({ version: -1, ids: new Set<string>() });
+  // Detail visibility belongs to the current document and is independent of card layout.
+  let diagramDetails = $state.raw({ version: -1, ids: new Set<string>() });
 
-  function toggleSection(id: string) {
-    const ids = new Set(cardExpansion.version === documentVersion ? cardExpansion.ids : []);
+  function toggleDetail(id: string) {
+    const ids = new Set(diagramDetails.version === documentVersion ? diagramDetails.ids : []);
     if (!ids.delete(id)) ids.add(id);
-    cardExpansion = { version: documentVersion, ids };
+    diagramDetails = { version: documentVersion, ids };
   }
 
-  function sectionExpanded(id: string) {
-    return cardExpansion.version === documentVersion && cardExpansion.ids.has(id);
+  function detailToggled(id: string) {
+    return diagramDetails.version === documentVersion && diagramDetails.ids.has(id);
   }
 
   let cardLayer = $state<HTMLDivElement>();
@@ -178,7 +180,7 @@
     void displayCardPositions;
     const measure = () => { measured = measureUmlRelations(layer, edges); };
     const observer = new ResizeObserver(measure);
-    for (const card of layer.querySelectorAll(".classcard")) observer.observe(card);
+    for (const card of layer.querySelectorAll(".classcard, [data-diagram-item]")) observer.observe(card);
     measure();
     return () => observer.disconnect();
   });
@@ -247,7 +249,7 @@
       </p>
     {/if}
   {/if}
-  <div class="cards" bind:this={cardLayer}>
+  <div class="cards" bind:this={cardLayer} style:--uml-font-scale={umlFontScale / 100}>
     {#if diagramView === "uml" && measured.length}
       <svg class="uml-relations" aria-hidden="true">
         <defs>
@@ -320,58 +322,69 @@
               {@const functions = item.kind === "functions"}
               {@const propertyKey = JSON.stringify([file.id, item.id, "properties"])}
               {@const methodKey = JSON.stringify([file.id, item.id, "methods"])}
-              {@const propertiesExpanded = sectionExpanded(propertyKey)}
-              {@const methodsExpanded = sectionExpanded(methodKey)}
+              {@const propertiesExpanded = detailToggled(propertyKey)}
+              {@const methodsExpanded = detailToggled(methodKey)}
+              {@const collapseKey = JSON.stringify([file.id, item.id, "collapsed"])}
+              {@const collapsed = detailToggled(collapseKey)}
+              {@const collapseLabel = t(collapsed ? "ui.diagram.expandItem" : "ui.diagram.collapseItem", [item.name])}
               <article data-diagram-item={item.id} data-uml-class={functions ? undefined : item.id} class:uml-functions={functions}>
-                <button class="uml-title" type="button"
-                  onpointerdown={(event) => {
-                    // Dragging uses the file card's shared project coordinates.
-                    if (!inheritanceMode) beginCardDrag(event, file);
-                  }}
-                  disabled={inheritanceMode && (
-                    (item.kind !== "class" && item.kind !== "abstract") ||
-                    file.fileName !== `${item.name}.kt` ||
-                    (!inheritanceSelection && Boolean(item.builtin))
-                  )}
-                  onclick={() => selectCard(file, index)}
-                  ondblclick={() => { if (!inheritanceMode) jump(item.location, file); }}
-                  onkeydown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      if (inheritanceMode) event.currentTarget.click();
-                      else jump(item.location, file);
-                    }
-                  }}
-                  oncontextmenu={(event) => openMenu(event, file)}
-                >
-                  {#if item.kind !== "class"}<small>«{item.kind}»</small>{/if}
-                  <b>{item.name}{item.typeParameters.length ? `<${item.typeParameters.join(", ")}>` : ""}</b>
-                </button>
-                {#if !functions || properties.length}
-                  <div class="uml-members" style:--uml-visible-rows={propertiesExpanded ? expandedMemberRows : umlMemberLimit}>
-                    {#each properties as property (property.id)}
-                      {@render member(`${visibilityPrefix(property)}${property.name}: ${property.type.displayName}`, file, property.location)}
-                    {/each}
-                  </div>
-                {/if}
-                {#if !functions || methods.length}
-                  <div class="uml-members" style:--uml-visible-rows={methodsExpanded ? expandedMemberRows : umlMemberLimit}>
-                    {#each methods as method (method.id)}
-                      {@const parameters = method.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
-                      {@const returns = method.returnType.displayName === "Unit" ? "" : `: ${method.returnType.displayName}`}
-                      {@render member(`${visibilityPrefix(method)}${method.name}(${parameters})${returns}`, file, method.location)}
-                    {/each}
-                  </div>
-                {/if}
-                {#if !functions && !umlFullMembers && (properties.length > umlMemberLimit || methods.length > umlMemberLimit)}
-                  <div class="uml-member-disclosures">
-                    {#if properties.length > umlMemberLimit}
-                      {@render moreMembers(propertyKey, propertiesExpanded, properties.length - umlMemberLimit, "properties")}
-                    {/if}
-                    {#if methods.length > umlMemberLimit}
-                      {@render moreMembers(methodKey, methodsExpanded, methods.length - umlMemberLimit, "methods")}
-                    {/if}
-                  </div>
+                <header class="uml-header">
+                  <button class="uml-title" type="button"
+                    onpointerdown={(event) => {
+                      // Dragging uses the file card's shared project coordinates.
+                      if (!inheritanceMode) beginCardDrag(event, file);
+                    }}
+                    disabled={inheritanceMode && (
+                      (item.kind !== "class" && item.kind !== "abstract") ||
+                      file.fileName !== `${item.name}.kt` ||
+                      (!inheritanceSelection && Boolean(item.builtin))
+                    )}
+                    onclick={() => selectCard(file, index)}
+                    ondblclick={() => { if (!inheritanceMode) jump(item.location, file); }}
+                    onkeydown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        if (inheritanceMode) event.currentTarget.click();
+                        else jump(item.location, file);
+                      }
+                    }}
+                    oncontextmenu={(event) => openMenu(event, file)}
+                  >
+                    {#if item.kind !== "class"}<small>«{item.kind}»</small>{/if}
+                    <b>{item.name}{item.typeParameters.length ? `<${item.typeParameters.join(", ")}>` : ""}</b>
+                  </button>
+                  <button class="uml-collapse" type="button" aria-expanded={!collapsed}
+                    aria-label={collapseLabel} title={collapseLabel} onclick={() => toggleDetail(collapseKey)}>
+                    <span aria-hidden="true">{collapsed ? "+" : "−"}</span>
+                  </button>
+                </header>
+                {#if !collapsed}
+                  {#if !functions || properties.length}
+                    <div class="uml-members" style:--uml-visible-rows={propertiesExpanded ? expandedMemberRows : umlMemberLimit}>
+                      {#each properties as property (property.id)}
+                        {@render member(`${visibilityPrefix(property)}${property.name}: ${property.type.displayName}`, file, property.location)}
+                      {/each}
+                    </div>
+                  {/if}
+                  {#if !functions || methods.length}
+                    <div class="uml-members" style:--uml-visible-rows={methodsExpanded ? expandedMemberRows : umlMemberLimit}>
+                      {#each methods as method (method.id)}
+                        {@const parameters = method.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
+                        {@const returns = method.returnType.displayName === "Unit" ? "" : `: ${method.returnType.displayName}`}
+                        {@render member(`${visibilityPrefix(method)}${method.name}(${parameters})${returns}`, file, method.location)}
+                      {/each}
+                    </div>
+                  {/if}
+                  {#if !functions && !umlFullMembers && (properties.length > umlMemberLimit || methods.length > umlMemberLimit)}
+                    <div class="uml-member-disclosures">
+                      {#if properties.length > umlMemberLimit}
+                        {@render moreMembers(propertyKey, propertiesExpanded, properties.length - umlMemberLimit, "properties")}
+                      {/if}
+                      {#if methods.length > umlMemberLimit}
+                        {@render moreMembers(methodKey, methodsExpanded, methods.length - umlMemberLimit, "methods")}
+                      {/if}
+                    </div>
+                  {/if}
                 {/if}
               </article>
             {/each}
@@ -437,6 +450,6 @@
     aria-expanded={expanded}
     aria-label={label}
     title={label}
-    onclick={() => toggleSection(id)}
+    onclick={() => toggleDetail(id)}
   >{expanded ? "−" : `+${remaining}`} {t(kind === "properties" ? "ui.diagram.properties" : "ui.diagram.methods")}</button>
 {/snippet}

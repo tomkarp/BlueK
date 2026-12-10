@@ -1291,10 +1291,27 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.uml-file .uml-title { padding: 6px 8px; text-align: center; cursor: grab; touch-action: none; }
-.uml-title small { display: block; height: auto; padding: 0; font-size: .75rem; }
+.uml-header { position: relative; }
+.uml-file .uml-title { padding: 6px 25px; text-align: center; cursor: grab; touch-action: none; }
+.uml-file .uml-collapse {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, currentColor 65%, transparent);
+  font: 12px/1 Arial, sans-serif;
+}
+.uml-file .uml-collapse:hover,
+.uml-file .uml-collapse:focus-visible { color: inherit; background: #0001; }
+.uml-title b { font-size: calc(1em * var(--uml-font-scale)); }
+.uml-title small { display: block; height: auto; padding: 0; font-size: calc(.75rem * var(--uml-font-scale)); }
 .uml-members {
-  --uml-row-height: 16px;
+  --uml-row-height: calc(max(16px, 1rem) * var(--uml-font-scale));
   min-height: calc(var(--uml-row-height) + 1px);
   max-height: calc(var(--uml-visible-rows) * var(--uml-row-height) + 1px);
   padding: 0;
@@ -1306,7 +1323,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .uml-full .uml-members { max-height: none; }
 .uml-file .uml-member {
   padding: 0 7px;
-  font: .75rem/var(--uml-row-height) monospace;
+  font: calc(.75rem * var(--uml-font-scale))/var(--uml-row-height) monospace;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -1333,7 +1350,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   stroke: var(--uml-background);
   stroke-width: 4px;
   paint-order: stroke;
-  font: 12px monospace;
+  font: calc(12px * var(--uml-font-scale)) monospace;
 }
 
 
@@ -1391,7 +1408,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
   border: 0;
   background: #00000008;
   color: inherit;
-  font-size: .73rem;
+  font-size: calc(.73rem * var(--uml-font-scale));
   text-align: left;
   cursor: pointer;
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { umlFontScales } from "../workspace/WorkspaceUi.svelte";
   import { useLanguage } from "../i18n/Language.svelte";
   const language = useLanguage();
   const t = language.t;
@@ -28,6 +29,8 @@
     showPrivateElements: boolean;
     umlFullMembers: boolean;
     umlMemberLimit: number;
+    umlFontScale: number;
+    setUmlFontScale: (scale: number) => void;
     autoLayout: () => void;
     setSharedDiagramPositions: (shared: boolean) => void;
     sharedDiagramPositions: boolean;
@@ -73,6 +76,8 @@
     showPrivateElements = $bindable(),
     umlFullMembers = $bindable(),
     umlMemberLimit = $bindable(),
+    umlFontScale,
+    setUmlFontScale,
     autoLayout,
     setSharedDiagramPositions,
     sharedDiagramPositions,
@@ -206,6 +211,14 @@
         <label><input type="checkbox" bind:checked={showAssociations} /> {t("ui.toolbar.showAssociations")}</label>
         <label><input type="checkbox" bind:checked={showFunctions} /> {t("ui.diagram.showFunctions")}</label>
         <label><input type="checkbox" bind:checked={showPrivateElements} /> {t("ui.diagram.showPrivateElements")}</label>
+        <label class="diagram-limit">
+          {t("ui.diagram.fontSize")}
+          <select value={umlFontScale} onchange={(event) => setUmlFontScale(Number(event.currentTarget.value))}>
+            {#each umlFontScales as scale (scale)}
+              <option value={scale}>{scale}%</option>
+            {/each}
+          </select>
+        </label>
         <fieldset>
           <legend>{t("ui.diagram.detailLevel")}</legend>
           <div class="diagram-detail-options">

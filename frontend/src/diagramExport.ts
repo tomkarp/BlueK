@@ -92,7 +92,7 @@ function umlCard(card: HTMLElement, box: Box, origin: DOMRect, index: number, te
     + cardTitle(title, origin) + lists
     + (summary ? line(summary.x, summary.y, summary.width, "#b8aa94")
       + text([...disclosures!.children].map(node => node.textContent?.trim()).join("   "),
-        summary.x + 7, summary.y + summary.height / 2, 11) : "")
+        summary.x + 7, summary.y + summary.height / 2, parseFloat(getComputedStyle(disclosures!.children[0]!).fontSize)) : "")
     + "</g>";
 }
 
@@ -144,8 +144,9 @@ export function captureDiagram(layer: HTMLElement): DiagramExport | undefined {
       const line = `<path d="${escape(d)}" stroke="${edgeInk}" fill="none" stroke-width="${association ? 1.2 : 1.5}" ${dashed ? 'stroke-dasharray="6 4"' : ""} marker-end="url(#${association ? "association" : "inheritance"})"/>`;
       const label = group.querySelector("text");
       if (label) boxes.push(relativeBox(label, origin));
-      const caption = label ? text(label.textContent ?? "", Number(label.getAttribute("x")), Number(label.getAttribute("y")) - 8,
-        12, `font-family="${mono}" text-anchor="middle" stroke="${paper}" stroke-width="3" paint-order="stroke"`) : "";
+      const labelSize = label ? parseFloat(getComputedStyle(label).fontSize) : 0;
+      const caption = label ? text(label.textContent ?? "", Number(label.getAttribute("x")), Number(label.getAttribute("y")) - labelSize * 2 / 3,
+        labelSize, `font-family="${mono}" text-anchor="middle" stroke="${paper}" stroke-width="3" paint-order="stroke"`) : "";
       const svg = `<g transform="translate(${n(offset.x)} ${n(offset.y)})">${line}${caption}</g>`;
       return [{ source: group.dataset.diagramSource!, target: group.dataset.diagramTarget!, boxes, svg }];
     });

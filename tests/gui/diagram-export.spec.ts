@@ -57,9 +57,49 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   await button("Cancel").click();
   await button("Compile").click();
   await expect(page.locator('[data-uml-class="Child"]')).toBeAttached();
+  const className = page.locator('[data-uml-class="Child"] .uml-title b');
+  const getClassFontSize = () => className.evaluate(element => parseFloat(getComputedStyle(element).fontSize));
+  const defaultClassFontSize = await getClassFontSize();
   await button("Diagram options").click();
   await page.getByRole("checkbox", { name: "Show associations" }).check();
+  const fontSize = page.getByRole("combobox", { name: "UML font size" });
+  await expect(fontSize).toHaveValue("100");
+  await fontSize.selectOption("150");
   await page.keyboard.press("Escape");
+  const member = page.getByRole("button", { name: "echo(value: List<Int>): List<Int>" });
+  await expect(member).toHaveCSS("font-size", "18px");
+  await expect.poll(getClassFontSize).toBeCloseTo(defaultClassFontSize * 1.5, 2);
+  await expect(member).toHaveCSS("line-height", "24px");
+  await expect(page.locator(".uml-relations text")).toHaveCSS("font-size", "18px");
+
+  const inheritance = page.locator('[data-uml-relation="generalization"]');
+  const expandedPath = await inheritance.getAttribute("d");
+  await button("Collapse Parent").press("Enter");
+  await expect(button("Expand Parent")).toHaveAttribute("aria-expanded", "false");
+  await expect(member).toHaveCount(0);
+  await expect(inheritance).not.toHaveAttribute("d", expandedPath!);
+  await expect(button("friend: Friend")).toBeVisible();
+
+  const functions = page.locator(".uml-functions").filter({ has: button("main()") });
+  const collapseFunctions = functions.getByRole("button", { name: /^Collapse / });
+  const expandFunctions = page.locator(".uml-functions").getByRole("button", { name: /^Expand / });
+  await collapseFunctions.click();
+  await expect(button("main()")).toHaveCount(0);
+  await expect(expandFunctions).toHaveAttribute("aria-expanded", "false");
+
+  dialog = await openExport();
+  const collapsed = (await save("Save SVG")).bytes.toString();
+  expect(collapsed).toContain(">Parent</text>");
+  expect(collapsed).not.toContain("echo(");
+  expect(collapsed).not.toContain(">main()</text>");
+  expect(collapsed).toContain('marker-end="url(#inheritance)"');
+  await button("Cancel").click();
+
+  await expandFunctions.click();
+  await button("Expand Parent").press("Enter");
+  await expect(button("Collapse Parent")).toHaveAttribute("aria-expanded", "true");
+  await expect(button("main()")).toBeVisible();
+  await expect(member).toBeVisible();
 
   dialog = await openExport();
   const image = dialog.getByRole("img", { name: "Diagram export preview" });
@@ -74,6 +114,8 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   expect(uml).toContain('marker-end="url(#inheritance)"');
   expect(uml).toContain('marker-end="url(#association)"');
   expect(uml).not.toContain("foreignObject");
+  expect(uml).toMatch(/font-size="18"[^>]*>echo\(/);
+  expect(uml).toMatch(/font-size="18"[^>]*>friend<\/text>/);
 
   await dialog.getByRole("checkbox", { name: "Friend", exact: true }).uncheck();
   await expect.poll(() => image.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeLessThan(1500);
@@ -120,4 +162,21 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   const previewBox = (await image.boundingBox())!;
   expect(previewBox.y).toBeGreaterThanOrEqual(cardsBox.y + cardsBox.height);
   await expect(button("Copy image")).toBeInViewport();
+});
+
+test("remembers the UML font size after reloading", async ({ page }) => {
+  await page.goto("/");
+  const diagramView = page.getByRole("button", { name: "Diagram view", exact: true });
+  const diagramOptions = page.getByRole("button", { name: "Diagram options", exact: true });
+  const fontSize = page.getByRole("combobox", { name: "UML font size" });
+  await diagramView.click();
+  await diagramOptions.click();
+  await fontSize.selectOption("200");
+
+  await page.reload();
+  await diagramView.click();
+  await diagramOptions.click();
+  await expect(fontSize).toHaveValue("200");
+  await fontSize.selectOption("100");
+  await expect(fontSize).toHaveValue("100");
 });
