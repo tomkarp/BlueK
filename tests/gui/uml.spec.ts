@@ -89,7 +89,7 @@ test("the unified diagram derives relationships and editor links from the compil
   await expect(button("Expand Helpers")).toHaveCount(0);
   await expect(order.getByRole("button", { name: "+ previous: Order?", exact: true })).toBeVisible();
   await expect(order.getByRole("button", { name: "# revise()", exact: true })).toBeVisible();
-  const longMethod = order.getByRole("button", { name: "+ updateCustomerRecords(records: List<T>, replacement: T)", exact: true });
+  const longMethod = order.getByRole("button", { name: "+ updateCustomerRecords<T>(records: List<T>, replacement: T)", exact: true });
   await expect(longMethod).toBeVisible();
   await expect(longMethod).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(longMethod).toHaveCSS("white-space", "nowrap");
@@ -149,9 +149,10 @@ test("the unified diagram derives relationships and editor links from the compil
   await expect(page.locator('[data-uml-relation="association"]')).toHaveCount(3);
   await expect(page.locator(".uml-relations text")).toHaveText(["customer", "contacts", "previous"]);
   const associationPaths = page.locator('[data-uml-relation="association"]');
-  await expect(associationPaths.nth(1)).toHaveAttribute("d", /^M [^A-Za-z]+ L [^A-Za-z]+$/);
-  await expect(associationPaths.nth(2)).toHaveAttribute("d", /^M [^A-Za-z]+(?: L [^A-Za-z]+){4}$/);
-
+  const self = page.locator('[data-diagram-source="Order"][data-diagram-target="Order"] [data-uml-relation="association"]');
+  await expect(self).toHaveAttribute("d", /L [^A-Za-z]+ L /);
+  const starts = await associationPaths.evaluateAll(paths => paths.map(path => path.getAttribute("d")!.split(" L ")[0]));
+  expect(new Set(starts).size).toBe(3);
 
   const titleBounds = (await order.getByRole("button", { name: "Order", exact: true }).boundingBox())!;
   const realization = page.locator('[data-uml-relation="realization"]');
@@ -196,7 +197,7 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
     files: [
       { fileName: "Sprite.kt", source: "class Sprite : Actor() { val icon: Image? = null }" },
       { fileName: "Scene.kt", source: "class Scene : World(600, 400, 1) {}" },
-      { fileName: "Main.kt", source: 'fun main() {}\nfun announcement(): String = "ready"' },
+      { fileName: "Main.kt", source: 'fun main() {}\nfun <T> announcement(value: T): T = value' },
     ],
   };
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
@@ -256,6 +257,9 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
     await expect(card.getByRole("button", { name: new RegExp(`^${name}\\(.+\\)$`) })).toHaveCount(count);
     await expect(card.getByRole("button", { name: `${name}()`, exact: true })).toHaveCount(0);
   }
+  const world = layer.locator('[data-uml-class="World"]');
+  await expect(world.getByRole("button", { name: "getObjects<T : Actor>(): List<T>", exact: true }))
+    .toHaveAttribute("title", "getObjects<T : Actor>(): List<T>");
   const functionList = layer.locator(".uml-functions").filter({ hasText: "BluePlayFunctions" }).locator(".uml-members");
   await expect(functionList).toHaveCSS("max-height", "49px");
   await page.getByRole("button", { name: "Diagram options", exact: true }).click();
@@ -283,8 +287,8 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
   await apiFunction.press("Enter");
   await expect(page.getByRole("dialog", { name: /BluePlayFunctions/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await layer.getByRole("button", { name: "announcement(): String", exact: true }).dblclick();
-  await expect(page.locator(".editor-dialog .cm-activeLine")).toContainText("fun announcement");
+  await layer.getByRole("button", { name: "announcement<T>(value: T): T", exact: true }).dblclick();
+  await expect(page.locator(".editor-dialog .cm-activeLine")).toContainText("fun <T> announcement");
   await page.keyboard.press("Escape");
   await layer.getByRole("button", { name: "World", exact: true }).dblclick();
   await expect(page.getByRole("dialog", { name: /World/ })).toBeVisible();
@@ -813,4 +817,172 @@ test("the diagram can scroll past the right and bottom edges of its cards", asyn
     expect((await card.boundingBox())!.height).toBe(collapsedHeight);
     expect(await chevron.boundingBox()).toEqual(chevronBounds);
   }
+});
+
+test("BluePlay separates world, image and background routes and recomputes them after reopening", async ({ page }, testInfo) => {
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    projectName: "BluePlay relationship routing",
+    library: { id: "blueplay", version: 1 },
+    files: [
+      { fileName: "MyWorld.kt", source: "class MyWorld : World(600, 400, 1)" },
+      { fileName: "Dog.kt", source: "class Dog : Actor()" },
+      { fileName: "h.kt", source: "class h : Actor()" },
+    ],
+    cardPositions: {
+      "World.kt": { x: 110, y: 100 }, "Actor.kt": { x: 490, y: 60 }, "Image.kt": { x: 870, y: 100 },
+      "MyWorld.kt": { x: 110, y: 240 }, "Dog.kt": { x: 390, y: 240 }, "h.kt": { x: 610, y: 240 },
+      "BluePlayFunctions.kt": { x: 110, y: 400 },
+    },
+  };
+  const url = (data: unknown) => "/#bluek=p1." + Buffer.from(JSON.stringify(data)).toString("base64url");
+  await page.goto(url(project));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Settings").click();
+  await page.getByRole("checkbox", { name: "Show associations" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".inheritance-shaft")).toHaveCount(3);
+  await button("Compile").click();
+
+  const geometry = (view = page) => view.locator("[data-diagram-source]").evaluateAll(groups => groups.map(group => {
+    const path = group.querySelector("path")!;
+    const label = group.querySelector("text");
+    return {
+      source: group.getAttribute("data-diagram-source"),
+      target: group.getAttribute("data-diagram-target"),
+      label: label?.textContent,
+      caption: label ? { x: Number(label.getAttribute("x")), y: Number(label.getAttribute("y")) } : null,
+      path: path.getAttribute("d")!,
+    };
+  }));
+  await expect.poll(async () => (await geometry()).map(edge => edge.label).filter(Boolean).sort())
+    .toEqual(["background", "image", "world"]);
+  const initial = await geometry();
+  expect(initial.map(({ source, target, label }) => [source, target, label]).filter(edge => edge[2])).toEqual([
+    ["Actor", "Image", "image"], ["Actor", "World", "world"], ["World", "Image", "background"],
+  ]);
+  const paths = initial.map(({ path }) => [...path.matchAll(/([ML]) ([\d.]+) ([\d.]+)/g)]
+    .map(([, command, x, y]) => ({ command, x: Number(x), y: Number(y) })));
+  const vertices = (source: string, target: string) => paths[initial.findIndex(edge => edge.source === source && edge.target === target)];
+  for (const [i, edge] of initial.entries()) {
+    if (!edge.caption) continue;
+    const start = paths[i][0];
+    const tip = paths[i].at(-1)!;
+    const distance = ({ x, y }: { x: number; y: number }) =>
+      Math.hypot(x - edge.caption!.x, y - edge.caption!.y);
+    expect(distance(tip)).toBeLessThan(95);
+    expect(distance(tip)).toBeLessThan(distance(start));
+    if (edge.label === "background") {
+      expect(edge.caption.y).toBeLessThan(Math.min(...paths[i].map(point => point.y)));
+    }
+  }
+  for (const target of ["World", "Image"]) {
+    const [start, end] = vertices("Actor", target);
+    expect(vertices("Actor", target)).toHaveLength(2);
+    expect(start.y).toBe(end.y);
+  }
+  const dog = vertices("Dog", "Actor");
+  const sibling = vertices("h", "Actor");
+  const actorHeight = await page.locator('[data-uml-class="Actor"]').evaluate(card => card.getBoundingClientRect().height);
+  for (const inheritance of [dog, sibling]) {
+    expect(inheritance).toHaveLength(2);
+    expect(inheritance[1].y).toBeCloseTo(project.cardPositions["Actor.kt"].y + actorHeight);
+  }
+  expect(dog[1].x - dog[0].x).toBeGreaterThan(20);
+  expect(sibling[0].x - sibling[1].x).toBeGreaterThan(20);
+  expect(sibling[1].x - dog[1].x).toBeGreaterThan(20);
+  const endpoints = paths.flatMap(vertices => [vertices[0], vertices.at(-1)!]);
+  expect(new Set(endpoints.map(({ x, y }) => `${x},${y}`)).size).toBe(2 * initial.length);
+  const shafts = paths.map(vertices => vertices.flatMap(({ command, x, y }, i) => {
+    if (command === "M") return [];
+    const start = vertices[i - 1];
+    const horizontal = start.y === y;
+    if (!horizontal && start.x !== x) return [];
+    const a = horizontal ? start.x : start.y;
+    const b = horizontal ? x : y;
+    return [{ horizontal, axis: horizontal ? y : x, low: Math.min(a, b), high: Math.max(a, b) }];
+  }));
+  for (const [i, segments] of shafts.entries()) {
+    for (const a of segments) for (const b of shafts.slice(i + 1).flat()) {
+      if (a.horizontal === b.horizontal && a.axis === b.axis) {
+        expect(Math.max(a.low, b.low)).toBeGreaterThanOrEqual(Math.min(a.high, b.high));
+      }
+    }
+  }
+  const light = testInfo.outputPath("blueplay-light.png");
+  await page.locator(".canvas").screenshot({ path: light });
+  await testInfo.attach("BluePlay routes in light mode", { path: light });
+
+  await button("Settings").click();
+  await page.getByRole("checkbox", { name: "Dark mode", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await button("Diagram options").click();
+  await page.getByRole("combobox", { name: "Diagram zoom" }).selectOption("150");
+  await page.keyboard.press("Escape");
+  await expect.poll(geometry).not.toEqual(initial);
+  const dark = testInfo.outputPath("blueplay-dark-150.png");
+  await page.locator(".canvas").screenshot({ path: dark });
+  await testInfo.attach("BluePlay routes in dark mode at 150 percent", { path: dark });
+  await button("Diagram options").click();
+  await page.getByRole("combobox", { name: "Diagram zoom" }).selectOption("100");
+  await page.keyboard.press("Escape");
+  await expect.poll(geometry).toEqual(initial);
+
+  await button("Save").click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: /^Save BlueK project file/ }).click(),
+  ]);
+  const stream = await download.createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  const saved = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  expect(saved.cardPositions).toEqual(project.cardPositions);
+  expect(Object.keys(saved).sort()).toEqual([...Object.keys(project), "resources"].sort());
+  const reopened = await page.context().newPage();
+  await reopened.goto(url(saved));
+  await reopened.getByRole("button", { name: "Settings", exact: true }).click();
+  await reopened.getByRole("checkbox", { name: "Show associations" }).check();
+  await reopened.keyboard.press("Escape");
+  await reopened.getByRole("button", { name: "Compile", exact: true }).click();
+  await expect.poll(() => geometry(reopened)).toEqual(initial);
+});
+
+test("dragging Image along its row keeps the background arrow on its top edge", async ({ page }) => {
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    library: { id: "blueplay", version: 1 },
+    files: [
+      { fileName: "MyWorld.kt", source: "class MyWorld : World(600, 400, 1)" },
+      { fileName: "Dog.kt", source: "class Dog : Actor()" },
+    ],
+    cardPositions: {
+      "World.kt": { x: 100, y: 140 }, "Actor.kt": { x: 460, y: 140 }, "Image.kt": { x: 780, y: 140 },
+      "MyWorld.kt": { x: 100, y: 280 }, "Dog.kt": { x: 460, y: 340 }, "BluePlayFunctions.kt": { x: 100, y: 420 },
+    },
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Settings").click();
+  await page.getByRole("checkbox", { name: "Show associations" }).check();
+  await page.keyboard.press("Escape");
+  await button("Compile").click();
+
+  const path = page.locator('[data-diagram-source="World"][data-diagram-target="Image"] path');
+  await expect(path).toHaveCount(1);
+  const title = await button("Image").boundingBox();
+  const x = title!.x + title!.width / 2;
+  const y = title!.y + title!.height / 2;
+  const left = page.locator('.classcard[aria-label="Image"]');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (const delta of [0, 20, 40]) {
+    await page.mouse.move(x + delta, y);
+    await expect(left).toHaveCSS("left", `${780 + delta}px`);
+    // Four points with a downward final segment onto the card's top edge.
+    await expect(path).toHaveAttribute("d", /^M [\d.]+ [\d.]+ L [\d.]+ [\d.]+ L ([\d.]+) [\d.]+ L \1 140$/);
+  }
+  await page.mouse.up();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 
 test("exports the visible diagram as SVG and PNG with a live preview", async ({ page }) => {
   const project = {
@@ -7,7 +7,7 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
     version: 1,
     projectName: "Diagram example",
     files: [
-      { fileName: "Parent.kt", source: "open class Parent { fun echo(value: List<Int>): List<Int> = value; fun reset() {} }" },
+      { fileName: "Parent.kt", source: "open class Parent { fun <T> echo(value: List<T>): List<T> = value; fun reset() {} }" },
       { fileName: "Child.kt", source: "class Child(val friend: Friend) : Parent()" },
       { fileName: "Friend.kt", source: "class Friend" },
       { fileName: "Main.kt", source: "fun main() {}\nfun first() {}\nfun second() {}\nfun third() {}\nfun fourth() {}" },
@@ -61,7 +61,7 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   await button("Show full view of Main").click();
   const parentCard = page.locator('[data-uml-class="Parent"]');
   const mainCard = page.locator(".uml-functions").filter({ has: button("Main") });
-  await parentCard.getByRole("button", { name: "echo(value: List<Int>): List<Int>" }).dblclick();
+  await parentCard.getByRole("button", { name: "echo<T>(value: List<T>): List<T>" }).dblclick();
   await page.keyboard.insertText(" ");
   await button("Close editor").click();
   const expandedHeaders = [];
@@ -104,7 +104,7 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   await button("Expand Parent").click();
   await button("Expand Child").click();
   await button("Expand Main").click();
-  const member = page.getByRole("button", { name: "echo(value: List<Int>): List<Int>" });
+  const member = page.getByRole("button", { name: "echo<T>(value: List<T>): List<T>" });
   await expect(member).toHaveCSS("font-size", "18px");
   await expect.poll(getClassFontSize).toBeCloseTo(defaultClassFontSize * 1.5, 2);
   expect(Math.abs((await className.boundingBox())!.height - defaultClassHeight * 1.5)).toBeLessThanOrEqual(1);
@@ -131,7 +131,7 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   dialog = await openExport();
   const collapsed = (await save("Save SVG")).bytes.toString();
   expect(collapsed).toContain(">Parent</text>");
-  expect(collapsed).not.toContain("echo(");
+  expect(collapsed).not.toContain("echo&lt;");
   expect(collapsed).not.toContain(">main()</text>");
   expect(collapsed).toContain('marker-end="url(#inheritance)"');
   await button("Cancel").click();
@@ -151,13 +151,13 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   expect(uml).not.toContain("2 more functions");
   expect(uml).not.toContain("+2 functions");
   expect(uml).toContain('fill="#faf9f4"');
-  expect(uml).toContain("echo(value: List&lt;Int&gt;): List&lt;Int&gt;");
+  expect(uml).toContain("echo&lt;T&gt;(value: List&lt;T&gt;): List&lt;T&gt;");
   expect(uml).toContain(">Friend</text>");
   expect(uml).toContain(">main()</text>");
   expect(uml).toContain('marker-end="url(#inheritance)"');
   expect(uml).toContain('marker-end="url(#association)"');
   expect(uml).not.toContain("foreignObject");
-  expect(uml).toMatch(/font-size="18"[^>]*>echo\(/);
+  expect(uml).toMatch(/font-size="18"[^>]*>echo&lt;T&gt;\(/);
   expect(uml).toMatch(/font-size="18"[^>]*>friend<\/text>/);
 
   await dialog.getByRole("checkbox", { name: "Friend", exact: true }).uncheck();
@@ -219,4 +219,75 @@ test("remembers the diagram zoom after reloading", async ({ page }) => {
   await expect(zoom).toHaveValue("200");
   await zoom.selectOption("100");
   await expect(zoom).toHaveValue("100");
+});
+
+test("exports live crossing gaps, markers and captions at diagram zoom", async ({ page }, testInfo) => {
+  const sources = ["A", "B", "C"];
+  const targets = ["X", "Y", "Z"];
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    files: [
+      ...sources.map(name => ({
+        fileName: `${name}.kt`,
+        source: `class ${name} : X, Y, Z ${name === "A" ? "{ val previous: A? = null }" : ""}`,
+      })),
+      ...targets.map(name => ({ fileName: `${name}.kt`, source: `interface ${name}` })),
+    ],
+    cardPositions: Object.fromEntries([sources, targets].flatMap((column, x) =>
+      column.map((name, y) => [`${name}.kt`, { x: 100 + x * 465, y: 80 + y * 190 }]),
+    )),
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Settings").click();
+  await page.getByRole("checkbox", { name: "Show associations" }).check();
+  await page.getByRole("checkbox", { name: "Dark mode", exact: true }).check();
+  await page.keyboard.press("Escape");
+  await button("Diagram options").click();
+  await page.getByRole("combobox", { name: "Diagram zoom" }).selectOption("125");
+  await page.keyboard.press("Escape");
+  await button("Compile").click();
+
+  const paths = page.locator("path[data-uml-relation]");
+  await expect(paths).toHaveCount(10);
+  const live = await paths.evaluateAll(nodes => nodes.map(node => {
+    const group = node.parentElement!;
+    const caption = group.querySelector("text");
+    return { d: node.getAttribute("d"), target: group.getAttribute("data-diagram-target"),
+      caption: caption ? { x: Number(caption.getAttribute("x")), y: Number(caption.getAttribute("y")) } : null };
+  }));
+  expect(live.some(({ d }) => d!.slice(1).includes(" M "))).toBe(true);
+  await button("Save").click();
+  await page.getByRole("button", { name: /^Export diagram …/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Export diagram" });
+  const image = dialog.getByRole("img", { name: "Diagram export preview" });
+  await expect(image).toBeVisible();
+  const save = async (label: string) => {
+    const [download] = await Promise.all([page.waitForEvent("download"), button(label).click()]);
+    return readFile((await download.path())!);
+  };
+  const full = (await save("Save SVG")).toString();
+  for (const { d } of live) expect(full).toContain(`d="${d}"`);
+  expect(full.match(/marker-end="url\(#inheritance\)"/g)).toHaveLength(9);
+  expect(full.match(/stroke-dasharray="6 4"/g)).toHaveLength(9);
+  expect(full).toMatch(/font-size="15"[^>]+>previous<\/text>/);
+  const caption = live.find(edge => edge.caption)!.caption!;
+  const exportedCaption = full.match(/<text x="([^"]+)" y="([^"]+)" font-size="15"[^>]+>previous<\/text>/)!;
+  expect(Number(exportedCaption[1])).toBeCloseTo(caption.x, 2);
+  expect(Number(exportedCaption[2])).toBeCloseTo(caption.y, 2);
+
+  await dialog.getByRole("checkbox", { name: "Z", exact: true }).uncheck();
+  const selected = (await save("Save SVG")).toString();
+  for (const { d, target } of live) {
+    if (target === "Z") expect(selected).not.toContain(`d="${d}"`);
+    else expect(selected).toContain(`d="${d}"`);
+  }
+  await dialog.getByRole("checkbox", { name: "Z", exact: true }).check();
+  await dialog.getByRole("combobox", { name: "Format" }).selectOption("png");
+  const png = await save("Save PNG");
+  const screenshot = testInfo.outputPath("crossing-gaps.png");
+  await writeFile(screenshot, png);
+  await testInfo.attach("PNG export with crossing gaps", { path: screenshot });
+  expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
 });

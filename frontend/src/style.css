@@ -29,7 +29,7 @@ button:disabled{cursor:not-allowed;opacity:.48}
 .lower{grid-template-columns:1.25fr .8fr;gap:12px;padding-top:12px;display:grid}
 .bench,.codepad{background:#eeece8;border:2px solid #999;border-radius:9px;overflow:hidden}
 .bench-items{flex-wrap:wrap;gap:24px;padding:14px;display:flex}
-.object{color:#fff;text-align:center;cursor:pointer;background:#fa3040;border:2px solid #111;border-radius:32px;width:165px;height:100px;padding:17px 8px;font-size:18px;box-shadow:2px 3px 4px #777}
+.object{color:#fff;text-align:center;cursor:pointer;background:#fa3040;border:2px solid #111;border-radius:6px;width:165px;height:100px;padding:17px 8px;font-size:18px;box-shadow:2px 3px 4px #777}
 .codepad{padding:12px}
 .codepad textarea{resize:none;background:#fff;border:2px solid #555;border-radius:7px;width:100%;height:190px;padding:8px;font-size:17px}
 .codepad button{margin:8px 6px 0 0;padding:5px 12px}
@@ -50,7 +50,7 @@ footer>span{width:38%;padding:9px}
 .dialog label{margin-bottom:14px;display:block}
 .dialog input{border:1px solid #888;width:100%;margin-top:6px;padding:7px;display:block}
 .dialog button,.inspect-window button{margin-right:6px;padding:8px 14px}
-.inspect-window{color:#fff;background:#fa3040;border-radius:28px;min-width:520px;min-height:260px}
+.inspect-window{color:#fff;background:#fa3040;border-radius:12px;min-width:520px;min-height:260px}
 .inspect-window h2{text-align:center}
 .field{color:#111;background:#ffea00;margin:30px 20px 60px;padding:14px;font-size:20px}
 .editor-dialog{min-width:min(850px,80vw)}
@@ -916,7 +916,7 @@ button.standard-image-tile{padding:0;box-shadow:0 1px 2px #aaa}
 .classcard,.canvas:has(.game-stage) .classcard{border-radius:10px;width:180px;height:108px}
 .card-menu{width:24px;height:20px;font-size:16px;line-height:14px;top:6px;right:8px}
 .bench-items{gap:20px;padding:12px}
-.object{border-radius:28px;width:144px;height:88px;padding:16px 8px;font-size:16px}
+.object{width:144px;height:88px;padding:16px 8px;font-size:16px}
 .object-menu{width:24px;height:20px;font-size:16px;line-height:14px;top:8px;right:12px}
 .test-suite{border:1px solid #aaa;border-radius:5px;margin:10px 0;padding:8px}
 .test-suite-header{justify-content:space-between;align-items:center;gap:8px;display:flex}

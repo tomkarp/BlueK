@@ -51,15 +51,19 @@ async function adoptLast(page: Page, name: string) {
   await expect(object(page, name)).toBeVisible();
 }
 
-test('GUI-156 inspector close button is readable in light and dark mode', async ({ page }) => {
+test('GUI-156 bench and inspector have lightly rounded corners and a readable close button', async ({ page }, testInfo) => {
   await load(page);
   await create(page, 'timer1');
   await object(page, 'timer1').dblclick();
   const inspector = page.getByRole('dialog', { name: 'Object inspector', exact: true });
   const close = inspector.getByRole('button', { name: 'Close', exact: true });
-  await expect(close).toHaveCSS('color', 'rgb(34, 34, 34)');
-  await page.locator('.bluek').evaluate(element => element.classList.add('dark'));
-  await expect(close).toHaveCSS('color', 'rgb(212, 212, 212)');
+  for (const [mode, color] of [['light', 'rgb(34, 34, 34)'], ['dark', 'rgb(212, 212, 212)']]) {
+    await page.locator('.bluek').evaluate((element, dark) => element.classList.toggle('dark', dark), mode === 'dark');
+    await expect(object(page, 'timer1')).toHaveCSS('border-radius', '6px');
+    await expect(inspector).toHaveCSS('border-radius', '12px');
+    await expect(close).toHaveCSS('color', color);
+    await page.screenshot({ path: testInfo.outputPath(`object-corners-${mode}.png`) });
+  }
   await close.click();
   await expect(inspector).toHaveCount(0);
 });

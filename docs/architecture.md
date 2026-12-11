@@ -74,10 +74,24 @@ Supporting modules:
 - `classDiagramInteraction.ts`: card dragging and source superclass hints.
   `objectMenuMethods.ts`: visible method derivation from metadata.
 - `runtimeMetadata.ts`: cards and inherited members from the Kotlite manifest.
-- `diagramLayout.ts` arranges cards from their measured sizes and routes
-  edges around obstacles. ProjectWorkspace owns one coordinate map. The
-  version-1 project file stores it as `cardPositions`, keyed by filename.
-  Attached tests follow their target's position.
+- `diagramLayout.ts` arranges cards from their measured sizes on explicit
+  request. It also routes all visible relationships in stable order using
+  the current card bounds and measured caption sizes. Each candidate reserves
+  ports at both ends and a straight marker approach. Facing edges can share
+  an aligned coordinate for straight paths. Vertically separated subclasses
+  can also approach a supertype's horizontal edge diagonally, with a
+  preference for the direction between card centers. The router scores
+  collisions, shared shafts, label placement, crossings and detours.
+  Association labels name properties and favor the segment near the
+  destination type. It favors the space above a nearby horizontal
+  segment and accounts for clearance between labels. A
+  bounded second pass can reroute earlier edges. Well-separated crossings
+  receive an opening in one shaft. Overlapping cards can conceal endpoints,
+  and dense layouts can exhaust the available tracks. The router retains
+  a route even when all candidates have conflicts.
+  ProjectWorkspace owns one coordinate map. The version-1 project file stores
+  it as `cardPositions`, keyed by filename. Attached tests follow their target's
+  position.
 - `umlModel.ts` projects compiled class metadata onto project file IDs.
   Uncompiled files use file cards and the existing superclass hints.
   Class and member locations come from Kotlite. The diagram keeps its last
@@ -91,8 +105,9 @@ Supporting modules:
   stored card coordinates are independent of zoom.
 - `mainEntries.ts` derives entry points from compiled metadata.
 - `diagramExport.ts`: snapshots visible diagram cards and routed paths in
-  canvas coordinates, including content outside the scroll viewport. The
-  export preview and files use the same native SVG. PNG rasterizes that SVG
+  canvas coordinates, including content outside the scroll viewport.
+  Selection filters captured edges by their two endpoints and preserves their
+  existing geometry, including gaps. The export preview and files use the same native SVG. PNG rasterizes that SVG
   with bounded dimensions and uses the existing browser download helper.
 - `projectBrowserIO.ts`: browser file/directory reads, downloads, links and
   clipboard; owns neither project nor runtime.

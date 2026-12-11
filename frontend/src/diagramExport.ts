@@ -1,4 +1,4 @@
-import { inheritanceMarkerPath, inheritanceMarkerSize, inheritanceMarkerTip } from "./diagramLayout";
+import { associationMarker, inheritanceMarkerPath, inheritanceMarkerSize, inheritanceMarkerTip } from "./diagramLayout";
 
 interface Box {
   x: number;
@@ -135,8 +135,8 @@ export function captureDiagram(layer: HTMLElement): DiagramExport | undefined {
       const label = group.querySelector("text");
       if (label) boxes.push(boxFor(label));
       const labelSize = label ? parseFloat(getComputedStyle(label).fontSize) : 0;
-      const caption = label ? text(label.textContent ?? "", Number(label.getAttribute("x")), Number(label.getAttribute("y")) - labelSize * 2 / 3,
-        labelSize, `font-family="${mono}" text-anchor="middle" stroke="${paper}" stroke-width="3" paint-order="stroke"`) : "";
+      const caption = label ? text(label.textContent ?? "", Number(label.getAttribute("x")), Number(label.getAttribute("y")),
+        labelSize, `font-family="${mono}" text-anchor="middle" stroke="${paper}" stroke-width="4" paint-order="stroke"`) : "";
       const svg = `<g transform="translate(${n(offset.x)} ${n(offset.y)})">${line}${caption}</g>`;
       return [{ source: group.dataset.diagramSource!, target: group.dataset.diagramTarget!, boxes, svg }];
     });
@@ -167,10 +167,10 @@ export function diagramSvg(diagram: DiagramSelection, background: boolean, size:
       <path d="M1 0v10" stroke="#242424" stroke-opacity=".24" stroke-width="2"/>
     </pattern>
     <marker id="inheritance" viewBox="0 0 ${inheritanceMarkerSize} ${inheritanceMarkerSize}" refX="${inheritanceMarkerTip.x}" refY="${inheritanceMarkerTip.y}" markerWidth="${inheritanceMarkerSize}" markerHeight="${inheritanceMarkerSize}" markerUnits="userSpaceOnUse" orient="auto">
-      <path d="${inheritanceMarkerPath}" stroke="${edgeInk}" fill="${background ? paper : "white"}"/>
+      <path d="${inheritanceMarkerPath}" stroke="${edgeInk}" stroke-width="1.5" fill="${background ? paper : "white"}"/>
     </marker>
-    <marker id="association" viewBox="0 0 10 12" refX="9" refY="6" markerWidth="10" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
-      <path d="M1 1L9 6L1 11" stroke="${edgeInk}" fill="none"/>
+    <marker id="association" viewBox="0 0 ${associationMarker.width} ${associationMarker.height}" refX="${associationMarker.tip.x}" refY="${associationMarker.tip.y}" markerWidth="${associationMarker.width}" markerHeight="${associationMarker.height}" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="${associationMarker.path}" stroke="${edgeInk}" stroke-width="1.5" fill="none"/>
     </marker>
   </defs>${background ? `<rect ${boxAttrs(diagram.bounds)} fill="${paper}"/>` : ""}${diagram.arrows}${diagram.cards}</svg>`;
 }

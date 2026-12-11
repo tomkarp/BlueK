@@ -1,4 +1,4 @@
-import { cardBorderPoint, cardCenter } from "./uiParity";
+import { cardCenter } from "./uiParity";
 import type { CardPosition } from "./uiTypes";
 
 export const cardGridSize = 20;
@@ -169,19 +169,6 @@ export function arrangeDiagram(
   return result;
 }
 
-const edgeClearance = 10;
-const bendCost = 24;
-// Keep the full triangle clear of the last bend.
-const inheritanceArrowApproach = inheritanceTriangleSize + 6;
-
-function expanded(box: DiagramBounds, margin: number): DiagramBounds {
-  return {
-    left: box.left - margin, top: box.top - margin,
-    width: box.width + 2 * margin, height: box.height + 2 * margin,
-  };
-}
-
-// A slab intersection tests diagonal lines as well as the orthogonal detours.
 // Boundary contact is allowed so a detour can follow the edge of a clearance box.
 export function segmentCrossesBox(a: CardPosition, b: CardPosition, box: DiagramBounds): boolean {
   let first = 0;
@@ -203,200 +190,469 @@ export function segmentCrossesBox(a: CardPosition, b: CardPosition, box: Diagram
   return true;
 }
 
-type Direction = 0 | 1 | 2;
-interface RouteStep {
+export interface DiagramRelationship extends DiagramLink {
+  kind: "generalization" | "realization" | "association";
+  label: string;
+}
+
+export const associationMarker = {
+  width: 10, height: 12, tip: { x: 9, y: 6 }, path: "M1 1L9 6L1 11",
+};
+
+interface LabelSize {
+  width: number;
+  height: number;
+}
+
+interface Port {
   point: CardPosition;
-  direction: Direction;
-  cost: number;
-  estimate: number;
-  previous?: RouteStep;
+  outside: CardPosition;
+  side: number;
 }
 
-function orthogonalRoute(
-  start: CardPosition,
-  end: CardPosition,
-  boxes: readonly DiagramBounds[],
-): CardPosition[] | undefined {
-  const xs = [...new Set([start.x, end.x, ...boxes.flatMap(box => [box.left, box.left + box.width])])].sort((a, b) => a - b);
-  const ys = [...new Set([start.y, end.y, ...boxes.flatMap(box => [box.top, box.top + box.height])])].sort((a, b) => a - b);
-  const distance = (point: CardPosition) => Math.abs(point.x - end.x) + Math.abs(point.y - end.y);
-  const queue: RouteStep[] = [{ point: start, direction: 0, cost: 0, estimate: distance(start) }];
-  const best = new Map<string, number>();
-  while (queue.length) {
-    let cheapest = 0;
-    for (let i = 1; i < queue.length; i++) {
-      if (queue[i].estimate < queue[cheapest].estimate) cheapest = i;
-    }
-    const [step] = queue.splice(cheapest, 1);
-    const { point, direction } = step;
-    const key = `${point.x},${point.y},${direction}`;
-    if ((best.get(key) ?? Infinity) <= step.cost) continue;
-    best.set(key, step.cost);
-    if (point.x === end.x && point.y === end.y) {
-      const path: CardPosition[] = [];
-      for (let cursor: RouteStep | undefined = step; cursor; cursor = cursor.previous) path.push(cursor.point);
-      return path.reverse();
-    }
-    const x = xs.indexOf(point.x);
-    const y = ys.indexOf(point.y);
-    for (const [nextX, nextY, nextDirection] of [
-      [xs[x - 1], point.y, 1], [xs[x + 1], point.y, 1],
-      [point.x, ys[y - 1], 2], [point.x, ys[y + 1], 2],
-    ] as const) {
-      if (nextX === undefined || nextY === undefined || nextX < 0 || nextY < 0) continue;
-      const next = { x: nextX, y: nextY };
-      if (boxes.some(box => segmentCrossesBox(point, next, box))) continue;
-      const cost = step.cost + Math.abs(point.x - nextX) + Math.abs(point.y - nextY) +
-        (direction && direction !== nextDirection ? bendCost : 0);
-      if ((best.get(`${nextX},${nextY},${nextDirection}`) ?? Infinity) <= cost) continue;
-      queue.push({ point: next, direction: nextDirection, cost, estimate: cost + distance(next), previous: step });
-    }
+interface Segment {
+  start: CardPosition;
+  end: CardPosition;
+  horizontal: boolean;
+  diagonal: boolean;
+  length: number;
+  low: number;
+  high: number;
+  axis: number;
+}
+
+interface Route {
+  start: Port;
+  end: Port;
+  points: CardPosition[];
+  segments: Segment[];
+  head: DiagramBounds;
+  label?: DiagramBounds;
+  score: number[];
+}
+
+const lane = 8;
+const gapRadius = 4;
+const distance = (a: CardPosition, b: CardPosition) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+const right = (box: DiagramBounds) => box.left + box.width;
+const bottom = (box: DiagramBounds) => box.top + box.height;
+const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
+const byScore = (a: readonly number[], b: readonly number[]) => {
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
   }
+  return 0;
+};
+
+function intersects(a: DiagramBounds, b: DiagramBounds) {
+  return a.left < right(b) && b.left < right(a) && a.top < bottom(b) && b.top < bottom(a);
 }
 
-function ports(box: DiagramBounds, clearance: number, offset = 0, toward?: CardPosition) {
-  const { x, y } = cardCenter(box);
-  const coordinates = (center: number, size: number, projection?: number) => {
-    if (projection === undefined) return [center + offset];
-    const range = Math.max(0, size / 2 - 10);
-    const projected = Math.max(center - range, Math.min(center + range, projection));
-    return [...new Set([center, projected, ...[-40, -20, 20, 40]
-      .filter(delta => Math.abs(delta) <= range).map(delta => center + delta)])];
-  };
-  const xs = coordinates(x, box.width, toward?.x);
-  const ys = coordinates(y, box.height, toward?.y);
+function segmentsOf(points: readonly CardPosition[]): Segment[] {
+  return points.slice(1).map((end, i) => {
+    const start = points[i];
+    const horizontal = start.y === end.y;
+    const a = horizontal ? start.x : start.y;
+    const b = horizontal ? end.x : end.y;
+    return { start, end, horizontal, diagonal: !horizontal && start.x !== end.x,
+      length: Math.hypot(end.x - start.x, end.y - start.y), low: Math.min(a, b), high: Math.max(a, b), axis: horizontal ? start.y : start.x };
+  });
+}
+
+function crossing(a: Segment, b: Segment): CardPosition | undefined {
+  if (a.diagonal || b.diagonal) {
+    const ax = a.end.x - a.start.x;
+    const ay = a.end.y - a.start.y;
+    const bx = b.end.x - b.start.x;
+    const by = b.end.y - b.start.y;
+    const determinant = ax * by - ay * bx;
+    if (!determinant) return;
+    const dx = b.start.x - a.start.x;
+    const dy = b.start.y - a.start.y;
+    const t = (dx * by - dy * bx) / determinant;
+    const u = (dx * ay - dy * ax) / determinant;
+    if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return { x: a.start.x + t * ax, y: a.start.y + t * ay };
+    return;
+  }
+  if (a.horizontal === b.horizontal) return;
+  if (b.axis < a.low || b.axis > a.high || a.axis < b.low || a.axis > b.high) return;
+  return a.horizontal ? { x: b.axis, y: a.axis } : { x: a.axis, y: b.axis };
+}
+
+function simplify(points: readonly CardPosition[]) {
+  const result: CardPosition[] = [];
+  for (const point of points) {
+    const previous = result.at(-1);
+    if (previous && !distance(previous, point)) continue;
+    const before = result.at(-2);
+    if (previous && before && distance(before, point) === distance(before, previous) + distance(previous, point)
+        && (before.x === point.x || before.y === point.y)) result.pop();
+    result.push(point);
+  }
+  return result;
+}
+
+function cardPorts(box: DiagramBounds, other: DiagramBounds, approach: number, preferredX?: number) {
+  const center = cardCenter(box);
+  const target = cardCenter(other);
   return [
-    ...xs.map(x => ({ x, y: box.top, dx: 0, dy: -1 })),
-    ...ys.map(y => ({ x: box.left + box.width, y, dx: 1, dy: 0 })),
-    ...xs.map(x => ({ x, y: box.top + box.height, dx: 0, dy: 1 })),
-    ...ys.map(y => ({ x: box.left, y, dx: -1, dy: 0 })),
-  ].map(({ x, y, dx, dy }) => ({
-    dy,
-    boundary: { x, y },
-    outside: { x: x + dx * clearance, y: y + dy * clearance },
-  }));
+    { x: center.x, y: box.top, dx: 0, dy: -1, size: box.width },
+    { x: right(box), y: center.y, dx: 1, dy: 0, size: box.height },
+    { x: center.x, y: bottom(box), dx: 0, dy: 1, size: box.width },
+    { x: box.left, y: center.y, dx: -1, dy: 0, size: box.height },
+  ].map(({ x, y, dx, dy, size }, side): Port[] => {
+    const limit = Math.max(0, size / 2 - 13);
+    const projection = dy ? target.x - x : target.y - y;
+    const offsets = [0, clamp(projection, -limit, limit),
+      ...[-1, 1, -2, 2, -3, 3].map(step => clamp(step * 22, -limit, limit)), -limit, limit];
+    if (dy && preferredX !== undefined) offsets.push(clamp(preferredX - x, -limit, limit));
+    return [...new Set(offsets)].map(offset => {
+      const point = { x: x + offset * Math.abs(dy), y: y + offset * Math.abs(dx) };
+      return { side, point, outside: { x: point.x + dx * approach, y: point.y + dy * approach } };
+    });
+  });
 }
 
-export function routeDiagramLink(
-  source: DiagramBounds,
-  target: DiagramBounds,
+function arrowBox(port: Port, depth: number, halfWidth: number, from?: CardPosition): DiagramBounds {
+  if (from) {
+    const tip = port.point;
+    const length = Math.hypot(from.x - tip.x, from.y - tip.y);
+    const dx = (from.x - tip.x) / length;
+    const dy = (from.y - tip.y) / length;
+    const x = tip.x + depth * dx;
+    const y = tip.y + depth * dy;
+    const left = Math.min(tip.x, x - halfWidth * Math.abs(dy));
+    const top = Math.min(tip.y, y - halfWidth * Math.abs(dx));
+    return { left, top, width: Math.max(tip.x, x + halfWidth * Math.abs(dy)) - left,
+      height: Math.max(tip.y, y + halfWidth * Math.abs(dx)) - top };
+  }
+  const { point: { x, y }, side } = port;
+  return side % 2
+    ? { left: side === 3 ? x - depth : x, top: y - halfWidth, width: depth, height: 2 * halfWidth }
+    : { left: x - halfWidth, top: side === 0 ? y - depth : y, width: 2 * halfWidth, height: depth };
+}
+
+function labelFor(
+  segments: Segment[],
+  size: LabelSize,
   obstacles: readonly DiagramBounds[],
-  separate = false,
-  minTargetApproach = 0,
-  clearance = edgeClearance,
-): CardPosition[] | undefined {
-  const same = source === target;
-  const a = cardCenter(source);
-  const b = cardCenter(target);
-  const clear = (points: readonly CardPosition[], boxes: readonly DiagramBounds[]) =>
-    points.every((point, index) => !index || !boxes.some(box => segmentCrossesBox(points[index - 1], point, box)));
-  const others = obstacles.map(box => expanded(box, clearance));
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  if (!same && length) {
-    const cardBodies = [expanded(source, -.01), expanded(target, -.01)];
-    const canUse = (line: readonly CardPosition[]) => {
-      const [approach, tip] = line.slice(-2);
-      return Math.hypot(tip.x - approach.x, tip.y - approach.y) >= minTargetApproach &&
-        clear(line, others) && clear(line, cardBodies);
-    };
-    // The nearest grid position can leave the centers of differently sized
-    // cards up to half a grid step apart. Align their connection points.
-    if (!separate) {
-      const verticalGap = Math.max(source.top, target.top) -
-        Math.min(source.top + source.height, target.top + target.height);
-      const horizontalGap = Math.max(source.left, target.left) -
-        Math.min(source.left + source.width, target.left + target.width);
-      const tolerance = cardGridSize / 2;
-      if (verticalGap > 0 && Math.abs(a.x - b.x) <= tolerance) {
-        const x = (a.x + b.x) / 2;
-        const line = [
-          { x, y: a.y < b.y ? source.top + source.height : source.top },
-          { x, y: a.y < b.y ? target.top : target.top + target.height },
-        ];
-        if (canUse(line)) return line;
-      }
-      if (horizontalGap > 0 && Math.abs(a.y - b.y) <= tolerance) {
-        const y = (a.y + b.y) / 2;
-        const line = [
-          { x: a.x < b.x ? source.left + source.width : source.left, y },
-          { x: a.x < b.x ? target.left : target.left + target.width, y },
-        ];
-        if (canUse(line)) return line;
+  foreign: readonly Segment[],
+) {
+  let best: { box: DiagramBounds; score: number[] } | undefined;
+  let distanceToTip = 0;
+  const shaftGap = associationMarker.tip.y + 2;
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const { start, end, horizontal, length } = segments[i];
+    const span = horizontal ? size.width : size.height;
+    const inset = Math.min(0.5, (span / 2 + 5) / length);
+    // Start near the target, with room for the label between the tip and
+    // the preceding bend. Earlier segments remain available in tight layouts.
+    for (const t of new Set([1 - inset, 0.5, 0.3, 0.7])) {
+      const x = start.x + (end.x - start.x) * t;
+      const y = start.y + (end.y - start.y) * t;
+      for (const side of [-1, 1]) {
+        const box = {
+          left: x - size.width / 2 + (horizontal ? 0 : side * (size.width / 2 + shaftGap)),
+          top: y - size.height / 2 + (horizontal ? side * (size.height / 2 + shaftGap) : 0),
+          ...size,
+        };
+        if (box.left < 0 || box.top < 0) continue;
+        const collisions = obstacles.filter(other => intersects(box, other)).length
+          + segments.filter(line => segmentCrossesBox(line.start, line.end, box)).length
+          + foreign.filter(line => segmentCrossesBox(line.start, line.end, box)).length;
+        const overhang = Math.max(0, span - 2 * Math.min(t, 1 - t) * length);
+        const proximity = distanceToTip + (1 - t) * length;
+        // Use the nearest horizontal shelf above the shaft when available.
+        // Leave the side of a short final drop free for adjacent captions.
+        const placement = horizontal ? (side === -1 ? 0 : 14) : 26;
+        const score = [collisions, overhang + placement + 0.25 * proximity];
+        if (!best || byScore(score, best.score) < 0) best = { box, score };
       }
     }
-    const bend = separate ? Math.min(42, length / 4) : 0;
-    const middle = { x: (a.x + b.x) / 2 - (b.y - a.y) / length * bend,
-      y: (a.y + b.y) / 2 + (b.x - a.x) / length * bend };
-    const start = cardBorderPoint(source, a, middle);
-    const end = cardBorderPoint(target, b, middle);
-    const line = separate ? [start, middle, end] : [start, end];
-    if (canUse(line)) return line;
+    distanceToTip += length;
+    if (best?.score[0] === 0 && best.score[1] <= 0.25 * distanceToTip) break;
   }
-  if (same) {
-    const x = source.left + source.width;
-    const y = source.top + source.height;
-    const loop = [{ x, y: y - 14 }, { x: x + 24, y: y - 14 }, { x: x + 24, y: y + 20 },
-      { x: x - 14, y: y + 20 }, { x: x - 14, y }];
-    if (clear(loop, others)) return loop;
-  }
-
-  const targetClearance = Math.max(clearance, minTargetApproach);
-  const inheritance = minTargetApproach > 0;
-  const preferredExit = inheritance && target.top + target.height <= source.top ? -1 : 0;
-  const choices = ports(source, clearance, separate ? -6 : 0).flatMap((start, index) =>
-    ports(target, targetClearance, separate ? 6 : 0, inheritance ? a : undefined).flatMap((end, targetIndex) => {
-      if (same && index === targetIndex) return [];
-      if (start.outside.x < 0 || start.outside.y < 0 || end.outside.x < 0 || end.outside.y < 0) return [];
-      if (!clear([start.boundary, start.outside], others) || !clear([end.outside, end.boundary], others)) return [];
-      if (!same && (!clear([start.boundary, start.outside], [target]) || !clear([end.outside, end.boundary], [source]))) return [];
-      const penalty = preferredExit && start.dy !== preferredExit ? bendCost * 2 : 0;
-      const cost = Math.abs(start.outside.x - end.outside.x) + Math.abs(start.outside.y - end.outside.y) + penalty;
-      return [{ start, end, cost }];
-    }),
-  ).sort((a, b) => a.cost - b.cost);
-  const boxes = [...others, expanded(source, clearance), ...(same ? [] : [expanded(target, targetClearance)])];
-  for (const { start, end } of choices) {
-    const path = orthogonalRoute(start.outside, end.outside, boxes);
-    if (!path) continue;
-    const points = [start.boundary, ...path, end.boundary];
-    return points.filter((point, i) => {
-      if (i === 0 || i === points.length - 1) return true;
-      const a = points[i - 1];
-      const b = points[i + 1];
-      return !(a.x === point.x && point.x === b.x || a.y === point.y && point.y === b.y);
-    });
-  }
-  if (clearance === edgeClearance) return routeDiagramLink(source, target, obstacles, separate, minTargetApproach, 2);
+  return best;
 }
 
-export function routeInheritanceLink(
+function findRoute(
+  relation: DiagramRelationship,
   source: DiagramBounds,
   target: DiagramBounds,
-  obstacles: readonly DiagramBounds[],
-  arrowheads: Map<DiagramBounds, DiagramBounds[]>,
-): CardPosition[] | undefined {
-  const reserved = arrowheads.get(target) ?? [];
-  const points = routeDiagramLink(source, target, [...obstacles, ...reserved], false, inheritanceArrowApproach)
-    // Keep the relationship visible when tightly packed cards leave no separate approach.
-    ?? (reserved.length ? routeDiagramLink(source, target, obstacles, false, inheritanceArrowApproach) : undefined);
-  if (!points) return;
-  const [approach, tip] = points.slice(-2);
-  const length = Math.hypot(tip.x - approach.x, tip.y - approach.y);
-  if (!length) return;
-  const dx = (tip.x - approach.x) / length;
-  const dy = (tip.y - approach.y) / length;
-  const base = { x: tip.x - inheritanceTriangleSize * dx, y: tip.y - inheritanceTriangleSize * dy };
-  const halfWidth = inheritanceTriangleHalfSize + 1;
-  const xs = [tip.x, base.x - halfWidth * dy, base.x + halfWidth * dy];
-  const ys = [tip.y, base.y - halfWidth * dx, base.y + halfWidth * dx];
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
-  // Keep the next shaft clear of this triangle, with room for its own marker.
-  reserved.push(expanded({ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top }, halfWidth + 1));
-  arrowheads.set(target, reserved);
-  return points;
+  cards: readonly DiagramBounds[],
+  others: readonly Route[],
+  size: LabelSize | undefined,
+  previous: Route | undefined,
+): Route {
+  const inheritance = relation.kind !== "association";
+  const approach = inheritance ? inheritanceTriangleSize + 6 : associationMarker.tip.x + 3;
+  const halfWidth = inheritance ? inheritanceTriangleHalfSize + 1 : associationMarker.tip.y;
+  const depth = inheritance ? inheritanceTriangleSize + 1 : associationMarker.tip.x;
+  const foreign = others.flatMap(route => route.segments);
+  const heads = others.map(route => route.head);
+  const labels = others.flatMap(route => route.label ? [route.label] : []);
+  const labelMargins = labels.map(box => ({
+    left: box.left - 6, top: box.top - 6, width: box.width + 12, height: box.height + 12,
+  }));
+  const occupied = others.flatMap(route => [route.points[0], route.points.at(-1)!]);
+  const lowerChild = inheritance && bottom(target) <= source.top;
+  const upperChild = inheritance && bottom(source) <= target.top;
+  const preferredSource = lowerChild ? 0 : upperChild ? 2 : undefined;
+  const preferredTarget = lowerChild ? 2 : upperChild ? 0 : undefined;
+  const sourceCenter = cardCenter(source);
+  const targetCenter = cardCenter(target);
+  const centerOffset = targetCenter.x - sourceCenter.x;
+  // Follow the line between card centers on a staggered hierarchy.
+  // Leave room for the grid to center cards of different widths.
+  const staggered = preferredSource !== undefined && Math.abs(centerOffset) > cardGridSize / 2;
+  const slope = staggered
+    ? clamp(centerOffset / Math.abs(targetCenter.y - sourceCenter.y), -1.5, 1.5)
+    : 0;
+  const sourceX = sourceCenter.x + source.height / 2 * slope;
+  const targetX = targetCenter.x - target.height / 2 * slope;
+  const sourceSides = cardPorts(source, target, lane, staggered ? sourceX : undefined);
+  const targetSides = cardPorts(target, source, approach, staggered ? targetX : undefined);
+  const headObstacles = cards.filter(card => card !== target).concat(heads);
+  const cardMargins = cards.filter(card => card !== source && card !== target).map(card => ({
+    left: card.left - 4, top: card.top - 4, width: card.width + 8, height: card.height + 8,
+  }));
+  const nearPort = (port: Port) => occupied.filter(point => distance(point, port.point) < 14).length;
+  const hit = (line: Segment, box: DiagramBounds) => segmentCrossesBox(line.start, line.end, box);
+  let best: Route | undefined;
+  const seen = new Set<string>();
+
+  function consider(raw: readonly CardPosition[], start: Port, end: Port, head: DiagramBounds) {
+    if (raw.some(point => point.x < 0 || point.y < 0)) return;
+    const points = simplify(raw);
+    if (points.length < 2) return;
+    const segments = segmentsOf(points);
+    const length = segments.reduce((total, line) => total + line.length, 0);
+    // Give association bends enough weight to resist small changes in
+    // caption distance when a simple route remains clear.
+    const bendCost = inheritance ? 24 : 40;
+    const travelCost = length + bendCost * (segments.length - 1)
+      + (preferredSource !== undefined && start.side !== preferredSource ? 56 : 0)
+      + (preferredTarget !== undefined && end.side !== preferredTarget ? 56 : 0)
+      + (staggered
+        ? 1.25 * (Math.abs(start.point.x - sourceX) + Math.abs(end.point.x - targetX))
+        : segments[0].diagonal ? 12 : 0)
+      + 0.15 * (distance(start.point, sourceSides[start.side][0].point) + distance(end.point, targetSides[end.side][0].point));
+    if (best && byScore([0, 0, 0, 0, 0, 0, travelCost], best.score) >= 0) return;
+    const key = points.map(({ x, y }) => `${x},${y}`).join(" ");
+    if (seen.has(key)) return;
+    seen.add(key);
+    // Reject paths that reverse at a bend or meet themselves.
+    if (segments.some((line, i) => segments.slice(0, i).some((other, j) =>
+      line.horizontal === other.horizontal
+        ? line.axis === other.axis && Math.max(line.low, other.low) < Math.min(line.high, other.high)
+        : j < i - 1 && crossing(line, other)))) return;
+    const last = segments.at(-1)!;
+    const headClashes = headObstacles.filter(box => intersects(box, head)).length
+      + foreign.filter(line => hit(line, head)).length
+      + segments.slice(0, -1).filter(line => hit(line, head)).length
+      + Number(last.length < approach);
+    let cardClashes = 0;
+    let ambiguous = nearPort(start) + nearPort(end);
+    let nearCards = 0;
+    let parallels = 0;
+    let crossings = 0;
+    for (const line of segments) {
+      cardClashes += cards.filter(box => hit(line, box)).length;
+      nearCards += cardMargins.filter(box => hit(line, box)).length;
+      ambiguous += heads.filter(box => hit(line, box)).length;
+      for (const other of foreign) {
+        if (!line.diagonal && !other.diagonal && line.horizontal === other.horizontal) {
+          const overlap = Math.min(line.high, other.high) - Math.max(line.low, other.low);
+          const separation = Math.abs(line.axis - other.axis);
+          if (overlap >= 0 && !separation) ambiguous++;
+          else if (overlap > 0 && separation < lane) parallels += overlap * (lane - separation) / lane;
+        } else {
+          const point = crossing(line, other);
+          if (!point) continue;
+          if ([line.start, line.end, other.start, other.end].some(end => distance(point, end) < 10)) ambiguous++;
+          else crossings++;
+        }
+      }
+    }
+    const priority = [cardClashes + headClashes, ambiguous, nearCards];
+    if (best && byScore(priority, best.score.slice(0, priority.length)) > 0) return;
+    const caption = size && labelFor(segments, size, [...cards, ...heads, ...labelMargins, head], foreign);
+    const labelClashes = (caption?.score[0] ?? Number(Boolean(size)))
+      + segments.reduce((count, line) => count + labels.filter(box => hit(line, box)).length, 0);
+    const score = [...priority, labelClashes, parallels, crossings, travelCost + (caption?.score[1] ?? 0) * 2];
+    if (!best || byScore(score, best.score) < 0) best = { start, end, points, segments, head, label: caption?.box, score };
+  }
+
+  // Local channels skirt cards, labels and parallel shafts. Include outer
+  // channels for loops and for approaches blocked on their preferred side.
+  const outer = [...cards, ...heads, ...labels];
+  const guide = [...outer].sort((a, b) => distance(cardCenter(a), cardCenter(source)) + distance(cardCenter(a), cardCenter(target))
+    - distance(cardCenter(b), cardCenter(source)) - distance(cardCenter(b), cardCenter(target))).slice(0, 10);
+  const xs = [Math.max(0, Math.min(...outer.map(box => box.left)) - approach - lane),
+    Math.max(...outer.map(right)) + approach + lane];
+  const ys = [Math.max(0, Math.min(...outer.map(box => box.top)) - approach - lane),
+    Math.max(...outer.map(bottom)) + approach + lane];
+  const outerXs = [...xs];
+  const outerYs = [...ys];
+  for (const box of guide) {
+    xs.push(Math.max(0, box.left - lane), right(box) + lane);
+    ys.push(Math.max(0, box.top - lane), bottom(box) + lane);
+  }
+  for (const line of foreign.slice(0, 24)) {
+    const coordinates = line.horizontal ? ys : xs;
+    coordinates.push(Math.max(0, line.axis - lane), line.axis + lane);
+  }
+  if (size) ys.push(Math.max(0, Math.min(source.top, target.top) - size.height - 6),
+    Math.max(bottom(source), bottom(target)) + size.height + 6);
+
+  if (previous) consider(previous.points, previous.start, previous.end, previous.head);
+
+  // The outer loop remains a candidate even when cards overlap and all
+  // other paths would need to cross an occupied card interior.
+  const fallbackStart = sourceSides[1][0];
+  const fallbackEnd = targetSides[2][0];
+  const outerRight = outerXs[1];
+  const outerBottom = outerYs[1];
+  consider([fallbackStart.point, { x: outerRight, y: fallbackStart.point.y },
+    { x: outerRight, y: outerBottom }, { x: fallbackEnd.point.x, y: outerBottom }, fallbackEnd.point],
+    fallbackStart, fallbackEnd, arrowBox(fallbackEnd, depth, halfWidth));
+
+  // Solve the shared span of facing edges explicitly. Independent port
+  // samples can miss a shared coordinate even when the cards overlap in projection.
+  for (const [sourceSide, targetSide] of [[0, 2], [1, 3], [2, 0], [3, 1]]) {
+    const starts = sourceSides[sourceSide];
+    const ends = targetSides[targetSide];
+    const axis = sourceSide % 2 ? "y" : "x";
+    const low = Math.max(Math.min(...starts.map(port => port.point[axis])), Math.min(...ends.map(port => port.point[axis])));
+    const high = Math.min(Math.max(...starts.map(port => port.point[axis])), Math.max(...ends.map(port => port.point[axis])));
+    const separation = sourceSide === 0 ? source.top - bottom(target)
+      : sourceSide === 1 ? target.left - right(source)
+      : sourceSide === 2 ? target.top - bottom(source) : source.left - right(target);
+    if (low <= high && separation >= approach) {
+      const align = (port: Port, coordinate: number): Port => ({
+        ...port, point: { ...port.point, [axis]: coordinate }, outside: { ...port.outside, [axis]: coordinate },
+      });
+      const coordinates = [...new Set([(low + high) / 2, ...[...starts, ...ends].map(port => clamp(port.point[axis], low, high))])];
+      for (const coordinate of coordinates) {
+        const start = align(starts[0], coordinate);
+        const end = align(ends[0], coordinate);
+        consider([start.point, end.point], start, end, arrowBox(end, depth, halfWidth));
+      }
+    }
+  }
+
+  // A vertically separated hierarchy can fan out from the supertype's
+  // horizontal edge. Keep diagonal tips shallow enough to clear that edge.
+  if (preferredSource !== undefined && preferredTarget !== undefined) {
+    const gap = lowerChild ? source.top - bottom(target) : target.top - bottom(source);
+    if (gap >= approach) {
+      for (const start of sourceSides[preferredSource]) for (const end of targetSides[preferredTarget]) {
+        const offset = Math.abs(start.point.x - end.point.x);
+        if (!offset || offset > 1.5 * gap) continue;
+        consider([start.point, end.point], start, end, arrowBox(end, depth, halfWidth, start.point));
+      }
+    }
+  }
+
+  const usedXs = [...new Set(xs)];
+  const usedYs = [...new Set(ys)];
+  const sidePairs = sourceSides.flatMap(starts => targetSides.map(ends => ({ starts, ends })))
+    .sort((a, b) => distance(a.starts[0].point, a.ends[0].point) - distance(b.starts[0].point, b.ends[0].point));
+  for (const { starts, ends } of sidePairs) {
+    const pairs = starts.flatMap(start => ends.flatMap(end => {
+      if (distance(start.point, end.point) < 1) return [];
+      const head = arrowBox(end, depth, halfWidth);
+      const cost = [headObstacles.filter(box => intersects(box, head)).length,
+        nearPort(start) + nearPort(end),
+        distance(start.outside, end.outside) + 0.5 * (distance(start.point, starts[0].point) + distance(end.point, ends[0].point))];
+      return [{ start, end, head, cost }];
+    })).sort((a, b) => byScore(a.cost, b.cost));
+    for (const { start, end, head } of pairs.slice(0, 5)) {
+      const a = start.outside;
+      const b = end.outside;
+      const route = (...middle: CardPosition[]) => consider([start.point, a, ...middle, b, end.point], start, end, head);
+      // A facing pair can use the entire gap as its straight approach.
+      if ((start.point.x === end.point.x || start.point.y === end.point.y) &&
+          distance(start.point, end.point) === distance(start.point, b) + distance(b, end.point) &&
+          distance(start.point, end.point) === distance(start.point, a) + distance(a, end.point)) {
+        consider([start.point, end.point], start, end, head);
+      }
+      route({ x: a.x, y: b.y });
+      route({ x: b.x, y: a.y });
+      for (const x of [...usedXs, (a.x + b.x) / 2]) route({ x, y: a.y }, { x, y: b.y });
+      for (const y of [...usedYs, (a.y + b.y) / 2]) route({ x: a.x, y }, { x: b.x, y });
+      for (const x of outerXs) for (const y of outerYs) {
+        route({ x, y: a.y }, { x, y }, { x: b.x, y });
+        route({ x: a.x, y }, { x, y }, { x, y: b.y });
+      }
+    }
+  }
+
+  return best!;
 }
 
-export function diagramPath(points: readonly CardPosition[]) {
-  return points.map(({ x, y }, index) => `${index ? "L" : "M"} ${x} ${y}`).join(" ");
+function pathWithGaps(route: Route, overpasses: readonly Segment[], underpasses: readonly Segment[]) {
+  const commands = [`M ${route.points[0].x} ${route.points[0].y}`];
+  for (const line of route.segments) {
+    const dx = (line.end.x - line.start.x) / line.length;
+    const dy = (line.end.y - line.start.y) / line.length;
+    const position = (point: CardPosition) => (point.x - line.start.x) * dx + (point.y - line.start.y) * dy;
+    const at = (value: number) => `${line.start.x + value * dx} ${line.start.y + value * dy}`;
+    const cuts = overpasses.flatMap(other => {
+      const point = crossing(line, other);
+      if (!point || [line.start, line.end, other.start, other.end].some(end => distance(point, end) < 10)) return [];
+      if (line.end === route.points.at(-1) && distance(point, line.end) < Math.max(route.head.width, route.head.height) + gapRadius + 2) return [];
+      if (underpasses.some(other => {
+        const nearby = crossing(line, other);
+        return nearby && distance(nearby, point) < 2 * gapRadius;
+      })) return [];
+      return [position(point)];
+    }).sort((a, b) => a - b);
+    let previous = -Infinity;
+    for (const cut of cuts) {
+      if (cut - previous < 2 * gapRadius + 2) continue;
+      commands.push(`L ${at(cut - gapRadius)}`, `M ${at(cut + gapRadius)}`);
+      previous = cut;
+    }
+    commands.push(`L ${line.end.x} ${line.end.y}`);
+  }
+  return commands.join(" ");
+}
+
+export function routeDiagramRelationships<T extends DiagramRelationship>(
+  relations: readonly T[],
+  bounds: ReadonlyMap<string, DiagramBounds>,
+  obstacles: readonly DiagramBounds[],
+  measureLabel: (label: string) => LabelSize,
+) {
+  const compare = (a: string, b: string) => a < b ? -1 : Number(a > b);
+  const edges = relations.filter(edge => bounds.has(edge.source) && bounds.has(edge.target))
+    .sort((a, b) => Number(a.kind === "association") - Number(b.kind === "association")
+      || compare(a.source, b.source) || compare(a.target, b.target) || compare(a.kind, b.kind));
+  const cards = [...bounds].sort(([a], [b]) => compare(a, b)).map(([, box]) => box).concat(obstacles);
+  const sizes = edges.map(edge => edge.label ? measureLabel(edge.label) : undefined);
+  const routes: Route[] = [];
+  const calculate = (edge: T, i: number) => findRoute(edge, bounds.get(edge.source)!, bounds.get(edge.target)!,
+    cards, routes.filter((_, j) => i !== j), sizes[i], routes[i]);
+  edges.forEach((edge, i) => routes.push(calculate(edge, i)));
+  // A second pass gives the initial routes a chance to move around later
+  // shafts, markers and captions. Keep the relation order fixed for gaps.
+  if (routes.some(route => route.score.slice(0, -1).some(Boolean))) {
+    for (let i = 0; i < edges.length; i++) routes[i] = calculate(edges[i], i);
+  }
+  return edges.map((edge, i) => {
+    const route = routes[i];
+    const caption = route.label;
+    const point = route.points[Math.floor(route.points.length / 2)];
+    return {
+      ...edge,
+      points: route.points,
+      arrowhead: route.head,
+      labelBounds: caption,
+      x: caption ? caption.left + caption.width / 2 : point.x,
+      y: caption ? caption.top + caption.height / 2 : Math.max(0, point.y - 14),
+      path: pathWithGaps(route, routes.slice(0, i).flatMap(other => other.segments),
+        routes.slice(i + 1).flatMap(other => other.segments)),
+    };
+  });
 }

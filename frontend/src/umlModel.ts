@@ -1,7 +1,7 @@
 import type { ClassMeta, ManifestConstructor, ProjectFile, TypeRef } from "../../runtime-contract/src/index";
 import { bluePlayFunctions } from "./bluePlayApi";
 import { bluePlayLibraryFiles } from "./bluePlayCards";
-import { diagramPath, routeDiagramLink, routeInheritanceLink, type DiagramBounds } from "./diagramLayout";
+import { routeDiagramRelationships, type DiagramBounds, type DiagramRelationship } from "./diagramLayout";
 
 function compactDefaultExpression(source = ""): string {
   const [firstLine, ...remainingLines] = source.split(/\r\n|[\r\n]/);
@@ -27,12 +27,7 @@ export function formatUmlParameters(parameters: ManifestConstructor["parameters"
   ).join(", ");
 }
 
-export interface UmlRelation {
-  source: string;
-  target: string;
-  kind: "generalization" | "realization" | "association";
-  label: string;
-}
+export type UmlRelation = DiagramRelationship;
 
 export function umlClassesByFile(classes: readonly ClassMeta[], files: readonly ProjectFile[]) {
   const fileIds = new Map(files.map((file) => [file.fileName, file.id]));
@@ -145,39 +140,19 @@ export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlR
       zIndex: Number(file?.style.zIndex ?? 0),
     });
   }
-  const obstacles = [...layer.querySelectorAll<HTMLElement>(".uml-functions[data-diagram-item], .readme-card")].map(relativeBounds);
-  const allBounds = [...bounds.values(), ...obstacles];
-  const measured: Array<UmlRelation & { path: string; x: number; y: number; zIndex: number }> = [];
-  const arrowheads = new Map<DiagramBounds, DiagramBounds[]>();
-  for (const relation of relations) {
-    const from = bounds.get(relation.source);
-    const to = bounds.get(relation.target);
-    if (!from || !to) continue;
-    const others = allBounds.filter(box => box !== from && box !== to);
-    const separate = relation.kind === "association" && relations.some(edge =>
-      edge !== relation && (
-        edge.source === relation.source && edge.target === relation.target ||
-        edge.source === relation.target && edge.target === relation.source
-      ),
-    );
-    const points = relation.kind === "association"
-      ? routeDiagramLink(from, to, others, separate)
-      : routeInheritanceLink(from, to, others, arrowheads);
-    if (!points) continue;
-    const segments = points.slice(1).map((end, index) => {
-      const start = points[index];
-      return { start, end, length: Math.hypot(end.x - start.x, end.y - start.y) };
-    }).sort((a, b) => b.length - a.length);
-    const candidates = segments.flatMap(({ start, end }) => [0.5, 0.65, 0.35].map(t => ({
-      x: start.x + (end.x - start.x) * t,
-      y: start.y + (end.y - start.y) * t + (start.y === end.y || start.x !== end.x ? -5 : 0),
-    })));
-    const halfWidth = relation.label.length * 3.6 * labelScale;
-    const labelPosition = candidates.find(({ x, y }) => allBounds.every(card =>
-      x + halfWidth < card.left || x - halfWidth > card.left + card.width ||
-      y < card.top || y - 14 * labelScale > card.top + card.height,
-    )) ?? candidates[0];
-    measured.push({ ...relation, path: diagramPath(points), ...labelPosition, zIndex: Math.max(from.zIndex, to.zIndex) });
-  }
-  return measured;
+  const obstacles = [...layer.querySelectorAll<HTMLElement>(".uml-functions[data-diagram-item], .readme-card")]
+    .filter(card => getComputedStyle(card).visibility === "visible").map(relativeBounds);
+  const fontSize = 12 * labelScale;
+  const context = document.createElement("canvas").getContext("2d")!;
+  context.font = `${fontSize}px monospace`;
+  return routeDiagramRelationships(relations, bounds, obstacles, label => {
+    const metrics = context.measureText(label);
+    return {
+      width: Math.max(metrics.width, metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight) + 6,
+      height: Math.max(fontSize, metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent) + 6,
+    };
+  }).map(edge => ({
+    ...edge,
+    zIndex: Math.max(bounds.get(edge.source)!.zIndex, bounds.get(edge.target)!.zIndex),
+  }));
 }

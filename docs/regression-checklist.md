@@ -50,7 +50,84 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   The diagram export browser test advanced the clock and verified dismissal
   in Chromium and WebKit. Typecheck passed.
 
+- GUI-171 (2026-12-11): Diagram export captures the live paths
+  and crossing gaps. The export case compares SVG path data and marker
+  types with the live diagram, excludes an interface and its edges, and
+  downloads the same view as PNG at 125% diagram zoom. All three export
+  tests passed in Chromium and WebKit. Inspected both PNG downloads for
+  shaft separation, crossing gaps and arrowheads. User acceptance is pending.
+- GUI-171 (2026-12-11): The export regression compares the live property
+  label coordinates with the downloaded SVG at 125% zoom. PNG continues to
+  rasterize the captured SVG.
+
 ### UML diagram — 2026-12-08
+
+- GUI-170 (2026-12-11): The shared router places relationship ports,
+  marker approaches, shafts and measured captions from visible geometry.
+  Geometry cases cover common sources and targets, mixed kinds, reciprocal
+  links, a self-link, long captions, close or coincident cards, and crossing
+  gaps. The BluePlay browser regression covers World, Actor and Image with
+  MyWorld and Dog below, zoom and theme changes, and saving and reopening
+  with only card positions for layout. Coincident cards can still obscure
+  which card owns an endpoint. The geometry case reproduces this with A
+  and B at (100, 100) and C two pixels to their right. The router retains
+  all three relationships and uses the space outside the cards.
+  Chromium and WebKit each passed 18 UML, geometry and export cases.
+  The focused BluePlay rerun also verified that no paths share a shaft segment.
+  Typecheck, Svelte Runes, UI behavior and project-format checks passed.
+  The sandbox initially blocked the Vite test port. An intermediate run
+  exposed stale paths after Arrange when measurement waited for the next
+  frame. Measuring after the DOM update fixed that regression.
+  Inspected the BluePlay screenshots in both engines at 100% in light mode
+  and 150% in dark mode. User acceptance is pending.
+- GUI-170 (2026-12-11): Recreated the follow-up BluePlay screenshot with
+  Actor 40 px above World and Image, Dog aligned below Actor, and h to
+  Dog's right. That run checked that Dog reaches Actor vertically,
+  h reaches a separate port on Actor's bottom edge diagonally, and both
+  of Actor's associations use a single horizontal segment. Diagonal
+  candidates still reserve space for the rotated triangle and take part
+  in collision and crossing checks. Typecheck and all 18 UML, geometry
+  and export cases passed in each browser. Inspected the new BluePlay
+  screenshots from Chromium and WebKit. User acceptance is pending.
+- GUI-170 (2026-12-11): With Dog 100 px left of Actor and h 120 px right
+  of Actor, the current BluePlay regression checks that both approach
+  Actor's bottom edge diagonally from opposite sides, with separate
+  arrowheads. Actor's two associations still run horizontally. The route
+  scorer favors the direction between card centers when the classes are
+  staggered. Typecheck and nine focused UML, geometry and export cases
+  per browser passed in Chromium and WebKit. Inspected both light-mode
+  screenshots. User acceptance is pending.
+
+- GUI-170 (2026-12-11): Association labels favor the destination end and
+  leave clearance around the open arrowhead. The BluePlay case checks the
+  positions of all three labels. The geometry case covers a long grouped
+  property label. The first run exposed an unnecessary bend when the label
+  box grazed the reserved arrowhead area. Increasing the perpendicular gap
+  keeps the association straight. The Vite reload during the fix interrupted
+  an in-progress screenshot check. After this fix, both browsers passed
+  all 19 UML, geometry and export cases, and typecheck passed.
+- GUI-170 (2026-12-11): A follow-up screenshot showed `background` close
+  to `image`. Association labels now prefer the space above a nearby
+  horizontal segment and leave clearance around other labels. The
+  aligned-card geometry case checks that `background` sits above its
+  route with a clear gap to `image`. The browser case checks the
+  above-route placement in the staggered BluePlay layout. Typecheck and
+  all 20 UML, geometry and export cases passed in each browser. Inspected
+  the light-mode screenshot in WebKit. User acceptance is pending.
+- GUI-170 (2026-12-11): Moving Image sideways through three grid positions
+  could switch the background arrow from the top of Image to its left edge
+  and back. The candidate with an extra bend could narrowly win on caption
+  proximity and port distance. Increase the association bend cost while
+  retaining higher priority for collisions. The geometry and browser drag
+  cases cover the three adjacent positions. Typecheck and all six focused
+  UML, geometry and export cases passed in each browser.
+
+- GUI-170 / GUI-171 (2026-12-11): UML operation signatures display
+  callable type parameters and their available bounds after the name.
+  The focused cases cover `World.getObjects<T : Actor>()`, a project
+  method, a top-level function, and escaped generic signatures in the
+  exported SVG. Typecheck and all three focused cases passed in Chromium
+  and WebKit.
 
 - GUI-170: The toolbar switches between class cards and the compiled UML view.
   UML shows declared properties and methods, inheritance, interface
@@ -1065,7 +1142,7 @@ below. No universal performance guarantee is implied.
 | GUI-149 | Default ordinary object text uses an object marker instead of a constructor expression; inspector cells omit the repeated type; English/German labels, computed properties and method results preserve custom text | Runtime/reference checks and four affected Chromium cases (GUI-88/148/149, DBG-18) passed (2026-10-21). Built-in-browser German view confirmed Image references, a computed Image property and custom text without a repeated type. User visual acceptance pending. |
 | GUI-154 | Loading a project into non-empty work asks before replacing the project and its browser autosave; cancel preserves current work | Passed in focused draft GUI run, 2026-10-23 |
 | GUI-155 | Browser recovery list shows three newest drafts first and expands/collapses older drafts | Passed in focused draft GUI run, 2026-10-23 |
-| GUI-156 | Inspector Close button remains readable in light and dark mode and closes the window | Focused Chromium test passed (2026-10-31), checking text colors and closing. The initial sandbox run could not start the local server (EPERM); the network-enabled rerun passed. User accepted the fix (2026-10-31). |
+| GUI-156 | Inspector Close button remains readable in light and dark mode and closes the window | Focused Chromium test passed (2026-10-31), checking text colors and closing. The initial sandbox run could not start the local server (EPERM); the network-enabled rerun passed. User accepted the fix (2026-10-31). On 2026-12-11, Chromium and WebKit passed the updated check for 6 px bench card and 12 px inspector corners in both themes, plus GUI-88. Reviewed light and dark screenshots. User accepted the corner styling on 2026-12-11. |
 | GUI-158 | Unicode terminal cards use B/D/K/A in German and J/Q/K/A in English, update existing output on language changes, preserve text and normal monospace metrics, and embed licensed fonts in offline IDE/HTML exports | Chromium/WebKit card checks, file:// export and offline card/language checks passed (2026-11-05); 17 affected card/language/terminal cases and two offline cases passed. B/D stroke weights matched to A/K after user feedback; final card/export/offline reruns passed. Agent inspected enlarged card artwork; final user visual acceptance pending. |
 | GUI-157 | Neutral buttons use gray borders and flatter toolbar surfaces; account and menu accents use readable colors; keyboard focus is visible | CLOUD-16, GUI-156 and two GUI-157 cases passed in Chromium and WebKit (2026-10-31), covering account borders/hover and accent colors, constructor hover, and inspector close in both themes. The broader account and inspector Chromium suites passed 30/32; the two CLOUD-03 cases expected the old accent color and passed after updating the expectation. Initial constructor test expected pure white in dark mode; corrected rerun passed. One concurrent WebKit start hit the occupied test port; sequential rerun passed. Typecheck passed with seven existing warnings before the accent follow-up. Agent inspected the German light workspace and account dialog; dark appearance, focus indicators and remaining screens need visual acceptance. User's first impression was positive. |
 | GUI-127/128 | Restore lists expose individual and bulk deletion controls for local browser drafts, each with confirmation | Chromium passed, 2026-10-23 |

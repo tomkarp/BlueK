@@ -3,7 +3,7 @@
   const language = useLanguage();
   const t = language.t;
   import { untrack } from "svelte";
-  import { arrangeDiagram, inheritanceMarkerPath, inheritanceMarkerSize, inheritanceMarkerTip } from "../diagramLayout";
+  import { arrangeDiagram, associationMarker, inheritanceMarkerPath, inheritanceMarkerSize, inheritanceMarkerTip } from "../diagramLayout";
   import { captureDiagram } from "../diagramExport";
   import { compactInheritanceLinks } from "../classDiagramInteraction";
   import { formatUmlParameters, measureUmlRelations, umlClassesByFile, umlRelations, withoutPrivateUmlElements, type UmlRelation } from "../umlModel";
@@ -213,10 +213,17 @@
     void displayCardLayers;
     void showFunctions;
     const measure = () => { measured = measureUmlRelations(layer, edges, scale); };
-    const observer = new ResizeObserver(measure);
-    for (const card of layer.querySelectorAll(".classcard, [data-diagram-item]")) observer.observe(card);
     measure();
-    return () => observer.disconnect();
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
+    for (const card of layer.querySelectorAll(".classcard, [data-diagram-item]")) observer.observe(card);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   });
 
   function visibilityPrefix(member: { visibility: string; explicitPublic?: boolean }) {
@@ -262,25 +269,28 @@
             markerWidth={inheritanceMarkerSize} markerHeight={inheritanceMarkerSize} markerUnits="userSpaceOnUse" orient="auto">
             <path class="uml-triangle" d={inheritanceMarkerPath} />
           </marker>
-          <marker id={`${markerId}-arrow`} viewBox="0 0 10 12" refX="9" refY="6"
-            markerWidth="10" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
-            <path d="M1 1 L9 6 L1 11" />
+          <marker id={`${markerId}-arrow`} viewBox={`0 0 ${associationMarker.width} ${associationMarker.height}`}
+            refX={associationMarker.tip.x} refY={associationMarker.tip.y}
+            markerWidth={associationMarker.width} markerHeight={associationMarker.height} markerUnits="userSpaceOnUse" orient="auto">
+            <path d={associationMarker.path} />
           </marker>
         </defs>
       </svg>
-      {#each measured as edge (`${edge.source}:${edge.target}:${edge.kind}`)}
-        <svg class="uml-relations" class:inheritance-edge={edge.kind === "generalization"} aria-hidden="true"
+      {#each measured as edge (JSON.stringify([edge.source, edge.target, edge.kind]))}
+        <svg class={["uml-relations", { "inheritance-edge": edge.kind === "generalization" }]} aria-hidden="true"
           style:z-index={edge.kind === "generalization" ? edge.zIndex : undefined}>
           <g data-diagram-source={edge.source} data-diagram-target={edge.target}>
             <path
-              class:inheritance-shaft={edge.kind === "generalization"}
-              class:realization={edge.kind === "realization"}
-              class:association={edge.kind === "association"}
+              class={{
+                "inheritance-shaft": edge.kind === "generalization",
+                realization: edge.kind === "realization",
+                association: edge.kind === "association",
+              }}
               data-uml-relation={edge.kind}
               d={edge.path}
               marker-end={`url(#${markerId}-${edge.kind === "association" ? "arrow" : "triangle"})`}
             />
-            {#if edge.label}<text x={edge.x} y={edge.y} dy="-0.35em">{edge.label}</text>{/if}
+            {#if edge.label}<text x={edge.x} y={edge.y} dominant-baseline="central">{edge.label}</text>{/if}
           </g>
         </svg>
       {/each}
@@ -399,9 +409,10 @@
                       {@render member(`${item.name}(${parameters})`, file, item.location)}
                     {/each}
                     {#each methods as method (method.id)}
+                      {@const typeParameters = method.typeParameters?.length ? `<${method.typeParameters.join(", ")}>` : ""}
                       {@const parameters = formatUmlParameters(method.parameters)}
                       {@const returns = method.returnType.displayName === "Unit" ? "" : `: ${method.returnType.displayName}`}
-                      {@render member(`${visibilityPrefix(method)}${method.name}(${parameters})${returns}`, file, method.location)}
+                      {@render member(`${visibilityPrefix(method)}${method.name}${typeParameters}(${parameters})${returns}`, file, method.location)}
                     {/each}
                   </div>
                 {/if}
