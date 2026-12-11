@@ -2168,13 +2168,19 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
         val modifiers = modifiers().toFunctionValueParameterModifiers()
         val (name, type) = parameter()
         repeatedNL()
+        var defaultValueSource: String? = null
         val defaultValue = if (currentToken.type == TokenType.Symbol && currentToken.value == "=") {
             eat(TokenType.Symbol, "=")
             repeatedNL()
             requireOperand()
-            expression()
+            val start = currentToken.position.index
+            expression().also {
+                defaultValueSource = lexer.code.substring(start, lastToken().endExclusive.index).trimEnd()
+            }
         } else null
-        return FunctionValueParameterNode(position = t.position, name = name, declaredType = type, defaultValue = defaultValue, modifiers = modifiers)
+        return FunctionValueParameterNode(position = t.position, name = name, declaredType = type, defaultValue = defaultValue, modifiers = modifiers).also {
+            it.defaultValueSource = defaultValueSource
+        }
     }
 
     /**
@@ -2378,11 +2384,15 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
         eat(TokenType.Symbol, ":")
         repeatedNL()
         val type = type()
+        var defaultValueSource: String? = null
         val defaultValue = if (isCurrentTokenExcludingNL(TokenType.Symbol, "=")) {
             repeatedNL()
             eat(TokenType.Symbol, "=")
             repeatedNL()
-            expression()
+            val start = currentToken.position.index
+            expression().also {
+                defaultValueSource = lexer.code.substring(start, lastToken().endExclusive.index).trimEnd()
+            }
         } else null
         return ClassParameterNode(
             position = t.position,
@@ -2395,7 +2405,7 @@ open class Parser(protected val lexer: Lexer, private val nestedClasses: Map<Str
                 declaredType = type,
                 defaultValue = defaultValue,
                 modifiers = modifiers.filterIsInstance<FunctionValueParameterModifier>().toSet(),
-            )
+            ).also { it.defaultValueSource = defaultValueSource }
         ).also { it.explicitPublic = "public" in declared }
     }
 

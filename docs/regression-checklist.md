@@ -267,7 +267,47 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   and export. All 11 Chromium UML and diagram export cases passed, including
   checks for the unchanged chevron bounds and solid title background.
   Typecheck passed. Visual acceptance is pending.
-- GUI-170 (2026-12-10): Diagonal hatching covers the entire card when
+- GUI-170 (2026-12-11): Direct inheritance arrows detour when their final
+  segment is too short for the arrowhead and its clearance. Chromium checks
+  the switch from a vertical arrow to a detour after moving a subclass one
+  grid step closer. Typecheck and all 13 Chromium UML and export cases
+  passed. Visual acceptance is pending.
+- GUI-170 (2026-12-11): UML links with unobstructed approaches align
+  vertically or horizontally when card centers differ by at most half a
+  grid step on the alignment axis. The Chromium auto-layout case verifies
+  a vertical inheritance arrow between differently sized cards on the grid.
+  Typecheck and all 12 Chromium UML and export cases passed. Visual
+  acceptance is pending.
+- GUI-170 (2026-12-11): UML string defaults show up to five characters in
+  full. Longer strings show their first five characters followed by `…`
+  inside quotation marks. The focused Chromium UML case passed at
+  both five and six characters. Visual acceptance is pending.
+- GUI-170 (2026-12-11): Expanded UML signatures show short default
+  expressions in full and abbreviate expressions over 24 characters or
+  spanning several lines with an ellipsis. Chromium checks numeric and string
+  defaults, a long string, and an attribute without its initializer.
+  Kotlite build, typecheck, and all 12 Chromium UML and export cases passed.
+  The cached Gradle build required copying the webpack output to the public
+  bundle and regenerating BluePlay metadata. Visual acceptance is pending.
+- GUI-170 (2026-12-11): Expanded UML signatures previously marked parameters with
+  defaults using `= …` for constructors, methods, and top-level functions.
+  Property initializers stay hidden. Typecheck and all 12 Chromium UML and
+  export cases passed. This supersedes the expression display tested earlier
+  that day. Its Kotlite build and BluePlay API smoke test passed, while the
+  runtime-state smoke test stopped at an existing file classification
+  expectation for `classNameFrom`, reproduced with the previous bundle.
+  Visual acceptance is pending.
+- GUI-170 (2026-12-11): Hovering a UML class or function title uses a subtle
+  inset outline and preserves the compilation hatching. All 11 Chromium UML
+  and export cases and both focused WebKit cases passed. Visual acceptance
+  is pending.
+- GUI-170 (2026-12-11, BlueK-Feedback #48): When compilation is required,
+  preview and full UML class and function cards hatch only the header in the
+  diagram and its export. Collapsed cards retain full-card hatching. Typecheck
+  and all 11 Chromium UML and export cases passed. The sandboxed browser run
+  could not bind the local test port and was rerun with approval. Visual
+  acceptance is pending.
+- GUI-170 (2026-12-10): Diagonal hatching covered the entire card when
   compilation is required, including expanded members and diagram exports.
   All 11 Chromium UML and diagram export cases passed. Tests check the card
   background after source edits and successful compilation, and compare SVG

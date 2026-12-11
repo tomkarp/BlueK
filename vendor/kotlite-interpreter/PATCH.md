@@ -24,6 +24,9 @@ browser-session fixes without replacing Kotlite with a separate interpreter.
 
 ## Changes
 
+- Preserve the parser-delimited source text of default parameter expressions
+  for function and constructor signatures in the BlueK UML diagram.
+
 - The parser retains whether `public` was written on functions, properties,
   and primary-constructor properties. This source metadata lets the BlueK UML
   view distinguish explicit and implicit public visibility. Effective access

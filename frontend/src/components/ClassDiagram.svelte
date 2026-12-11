@@ -6,7 +6,7 @@
   import { arrangeDiagram, inheritanceMarkerPath, inheritanceMarkerSize, inheritanceMarkerTip } from "../diagramLayout";
   import { captureDiagram } from "../diagramExport";
   import { compactInheritanceLinks } from "../classDiagramInteraction";
-  import { measureUmlRelations, umlClassesByFile, umlRelations, withoutPrivateUmlElements, type UmlRelation } from "../umlModel";
+  import { formatUmlParameters, measureUmlRelations, umlClassesByFile, umlRelations, withoutPrivateUmlElements, type UmlRelation } from "../umlModel";
   import type { ClassMeta, ProjectFile, SourceLocation } from "../../../runtime-contract/src/index";
 
   import type { BenchObject } from "../uiTypes";
@@ -395,11 +395,11 @@
                 {#if !functions || operationCount}
                   <div class="uml-members" style:--uml-visible-rows={umlMemberLimit}>
                     {#each constructors as constructor (constructor.id)}
-                      {@const parameters = constructor.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
+                      {@const parameters = formatUmlParameters(constructor.parameters)}
                       {@render member(`${item.name}(${parameters})`, file, item.location)}
                     {/each}
                     {#each methods as method (method.id)}
-                      {@const parameters = method.parameters.map((parameter) => `${parameter.name}: ${parameter.type.displayName}`).join(", ")}
+                      {@const parameters = formatUmlParameters(method.parameters)}
                       {@const returns = method.returnType.displayName === "Unit" ? "" : `: ${method.returnType.displayName}`}
                       {@render member(`${visibilityPrefix(method)}${method.name}(${parameters})${returns}`, file, method.location)}
                     {/each}

@@ -260,6 +260,7 @@ enum class PropertyModifier {
 }
 
 data class FunctionValueParameterNode(override val position: SourcePosition, val name: String, val declaredType: TypeNode?, val defaultValue: ASTNode?, val modifiers: Set<FunctionValueParameterModifier>, @ModifyByAnalyzer var transformedRefName: String? = null) : ASTNode {
+    var defaultValueSource: String? = null
     @ModifyByAnalyzer
     var inferredType: TypeNode? = null
     val type: TypeNode get() = declaredType ?: inferredType

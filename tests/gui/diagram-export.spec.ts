@@ -56,6 +56,39 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   await button("Cancel").click();
 
   await button("Compile").click();
+  await button("Expand Parent").click();
+  await button("Expand Main").click();
+  await button("Show full view of Main").click();
+  const parentCard = page.locator('[data-uml-class="Parent"]');
+  const mainCard = page.locator(".uml-functions").filter({ has: button("Main") });
+  await parentCard.getByRole("button", { name: "echo(value: List<Int>): List<Int>" }).dblclick();
+  await page.keyboard.insertText(" ");
+  await button("Close editor").click();
+  const expandedHeaders = [];
+  for (const card of [parentCard, mainCard]) {
+    const header = card.locator(".uml-header");
+    await expect(header).toHaveCSS("background-image", /^repeating-linear-gradient/);
+    await expect(card).toHaveCSS("background-image", "none");
+    const title = header.locator(".uml-title");
+    await title.hover();
+    await expect(title).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(title).toHaveCSS("box-shadow", /inset/);
+    expandedHeaders.push((await header.boundingBox())!);
+  }
+  await openExport();
+  const staleSvg = (await save("Save SVG")).bytes.toString();
+  const hatchBounds = [...staleSvg.matchAll(/<rect [^>]+ width="([^"]+)" height="([^"]+)" fill="url\(#uncompiled\)"\/>/g)]
+    .map(([, width, height]) => [Number(width), Number(height)]);
+  for (const { width, height } of expandedHeaders) {
+    expect(hatchBounds).toContainEqual([Number(width.toFixed(2)), Number(height.toFixed(2))]);
+  }
+  await button("Back").click();
+  await button("Cancel").click();
+  await button("Collapse Main").click();
+  await button("Show full view of Parent").click();
+  await button("Collapse Parent").click();
+
+  await button("Compile").click();
   await expect(page.locator('[data-uml-class="Child"]')).toBeAttached();
   const className = page.locator('[data-uml-class="Child"] .uml-title b');
   const getClassFontSize = () => className.evaluate(element => parseFloat(getComputedStyle(element).fontSize));

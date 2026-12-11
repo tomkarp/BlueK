@@ -176,7 +176,8 @@ test("the unified diagram derives relationships and editor links from the compil
   await order.getByRole("button", { name: "title(): String" }).dblclick();
   await expect(page.locator(".editor-dialog .cm-activeLine")).toContainText("override fun title");
   await page.keyboard.insertText("?");
-  await expect(order).toHaveCSS("background-image", /^repeating-linear-gradient/);
+  await expect(order).toHaveCSS("background-image", "none");
+  await expect(order.locator(".uml-header")).toHaveCSS("background-image", /^repeating-linear-gradient/);
   await expect(page.getByRole("status").filter({ hasText: "Showing the last successful compilation." })).toBeVisible();
   await expect(order).toBeVisible();
   await button("Compile").click();
@@ -337,7 +338,12 @@ test("auto-layout centers subclasses below wider parents and distributes sibling
     const siblingParent = await bounds("SiblingParent");
     const first = await bounds("FirstChild");
     const second = await bounds("SecondChild");
-    if (compiled) expect(parent.width).toBeGreaterThan(child.width);
+    if (compiled) {
+      expect(parent.width).toBeGreaterThan(child.width);
+      expect(Math.abs(center(child) - center(parent))).toBeGreaterThan(0);
+      const arrow = page.locator('[data-diagram-source="SingleChild"][data-diagram-target="SingleParent"] path');
+      await expect(arrow).toHaveAttribute("d", /^M ([\d.]+) [\d.]+ L \1 [\d.]+$/);
+    }
     expect(Math.abs(center(child) - center(parent))).toBeLessThanOrEqual(20);
     expect(child.y - (parent.y + parent.height)).toBeGreaterThan(0);
     expect(child.y - (parent.y + parent.height)).toBeLessThan(76);
@@ -348,6 +354,36 @@ test("auto-layout centers subclasses below wider parents and distributes sibling
     expect(second.x - (first.x + first.width)).toBeLessThan(88);
     expect(child.x + child.width).toBeLessThan(first.x);
   }
+});
+
+test("inheritance arrows detour when the grid gap is shorter than the arrowhead", async ({ page }) => {
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    files: [
+      { fileName: "Parent.kt", source: "open class Parent" },
+      { fileName: "Child.kt", source: "class Child : Parent()" },
+    ],
+    cardPositions: { "Parent.kt": { x: 200, y: 40 }, "Child.kt": { x: 200, y: 160 } },
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Compile").click();
+  const arrow = page.locator('path[data-uml-relation="generalization"]');
+  await expect(arrow).toHaveAttribute("d", /^M ([\d.]+) [\d.]+ L \1 [\d.]+$/);
+
+  const title = (await button("Child").boundingBox())!;
+  const x = title.x + title.width / 2;
+  const y = title.y + title.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('.classcard[aria-label="Child"]')).toHaveCSS("top", "140px");
+  await expect(arrow).toHaveAttribute("d", /^M (?:[\d.]+ ){2}(?:L [\d.]+ [\d.]+ ){1,}L [\d.]+ [\d.]+$/);
+  const path = (await arrow.getAttribute("d"))!;
+  const [approachX, approachY, tipX, tipY] = path.match(/\d+(?:\.\d+)?/g)!.slice(-4).map(Number);
+  expect(Math.hypot(tipX - approachX, tipY - approachY)).toBeGreaterThanOrEqual(26);
 });
 
 test("inheritance detours leave the top of a lower class and use distinct arrowheads", async ({ page }) => {
@@ -581,6 +617,8 @@ test("cards are visible before compile and collapse all preserves the shared lay
   await expect(example).toHaveAccessibleDescription("Compilation required");
   await expect(example.locator("article")).toHaveCSS("background-image", /^repeating-linear-gradient/);
   await expect(example.locator(".uml-title b")).toHaveCSS("background-color", "rgb(246, 217, 170)");
+  await example.locator(".uml-title").hover();
+  await expect(example.locator(".uml-title")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(button("Expand Example")).toHaveCount(0);
 
   const bounds = (await example.boundingBox())!;
@@ -675,6 +713,27 @@ test("cards are visible before compile and collapse all preserves the shared lay
   expect(await readme.boundingBox()).toEqual(readmeBounds);
   await expect(example).toHaveCSS("left", "160px");
   await expect(example).toHaveCSS("top", "100px");
+});
+
+test("expanded UML signatures abbreviate long defaults and omit property initializers", async ({ page }) => {
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    files: [
+      { fileName: "Example.kt", source: 'class Example(val size: Int = -1) { fun tuwas(a: Int, b: String = "Hallo") {} }' },
+      { fileName: "Main.kt", source: 'fun main() {}\nfun total(value: Int = (1 + 2)) = value\nfun label(text: String = "Hallo!") {}' },
+    ],
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Compile").click();
+  await button("Expand Example").click();
+  await button("Expand Main").click();
+  await expect(button("size: Int")).toBeVisible();
+  await expect(button("Example(size: Int = -1)")).toBeVisible();
+  await expect(button('tuwas(a: Int, b: String = "Hallo")')).toBeVisible();
+  await expect(button("total(value: Int = (1 + 2)): Int")).toBeVisible();
+  await expect(button('label(text: String = "Hallo…")')).toBeVisible();
 });
 
 test("a functions-only diagram uses plain titles and solid borders", async ({ page }) => {

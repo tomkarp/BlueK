@@ -1456,7 +1456,8 @@ class KotliteSession {
 
     private fun parameterJson(parameter: com.sunnychung.lib.multiplatform.kotlite.model.FunctionValueParameterNode): String {
         val defaultInt = (parameter.defaultValue as? IntegerNode)?.let { ",\"defaultInt\":${it.value}" }.orEmpty()
-        return "{\"name\":\"${escape(parameter.name)}\",\"type\":${jsonType(parameter.type)},\"hasDefault\":${parameter.defaultValue != null}$defaultInt}"
+        val defaultSource = parameter.defaultValueSource?.let { ",\"defaultValueSource\":\"${escape(it)}\"" }.orEmpty()
+        return "{\"name\":\"${escape(parameter.name)}\",\"type\":${jsonType(parameter.type)},\"hasDefault\":${parameter.defaultValue != null}$defaultInt$defaultSource}"
     }
 
     private fun jsonProperty(owner: String, name: String, type: TypeNode, mutable: Boolean, visibility: String, getter: Boolean, setter: Boolean, setterPrivate: Boolean, position: SourcePosition? = null, explicitPublic: Boolean = false): String =

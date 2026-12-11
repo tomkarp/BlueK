@@ -1,7 +1,31 @@
-import type { ClassMeta, ProjectFile, TypeRef } from "../../runtime-contract/src/index";
+import type { ClassMeta, ManifestConstructor, ProjectFile, TypeRef } from "../../runtime-contract/src/index";
 import { bluePlayFunctions } from "./bluePlayApi";
 import { bluePlayLibraryFiles } from "./bluePlayCards";
 import { diagramPath, routeDiagramLink, routeInheritanceLink, type DiagramBounds } from "./diagramLayout";
+
+function compactDefaultExpression(source = ""): string {
+  const [firstLine, ...remainingLines] = source.split(/\r\n|[\r\n]/);
+  const characters = Array.from(firstLine.trimEnd());
+  const maxLength = 24;
+  if (!characters.length) return "…";
+  if (firstLine.startsWith('"')) {
+    const openingLength = firstLine.startsWith('"""') ? 3 : 1;
+    const closed = firstLine.endsWith('"'.repeat(openingLength));
+    if (closed && !remainingLines.length && characters.length <= 5 + 2 * openingLength) {
+      return firstLine;
+    }
+    const prefix = characters.slice(openingLength, openingLength + 5).join("");
+    return `"${prefix}…"`;
+  }
+  if (characters.length <= maxLength && !remainingLines.length) return firstLine;
+  return characters.slice(0, maxLength - 1).join("").trimEnd() + "…";
+}
+
+export function formatUmlParameters(parameters: ManifestConstructor["parameters"]): string {
+  return parameters.map(({ name, type, hasDefault, defaultValueSource }) =>
+    `${name}: ${type.displayName}${hasDefault ? ` = ${compactDefaultExpression(defaultValueSource)}` : ""}`,
+  ).join(", ");
+}
 
 export interface UmlRelation {
   source: string;

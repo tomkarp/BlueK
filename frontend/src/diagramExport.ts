@@ -70,8 +70,10 @@ function umlCard(card: HTMLElement, box: Box, boxFor: (element: Element) => Box,
   const appearance = getComputedStyle(card);
   const border = appearance.borderTopColor;
   const clip = `card-${index}`;
-  const title = card.querySelector(".uml-header .uml-title")!;
-  const mark = uncompiled ? `<rect ${boxAttrs(box)} fill="url(#uncompiled)"/>` : "";
+  const header = card.querySelector(".uml-header")!;
+  const title = header.querySelector(".uml-title")!;
+  const expanded = card.dataset.umlView === "preview" || card.dataset.umlView === "full";
+  const mark = uncompiled ? `<rect ${boxAttrs(expanded ? boxFor(header) : box)} fill="url(#uncompiled)"/>` : "";
   const sections = [...card.querySelectorAll<HTMLElement>(".uml-members")];
   const lists = sections.map((section, listIndex) => {
     const bounds = boxFor(section);

@@ -293,13 +293,44 @@ export function routeDiagramLink(
   const others = obstacles.map(box => expanded(box, clearance));
   const length = Math.hypot(b.x - a.x, b.y - a.y);
   if (!same && length) {
+    const cardBodies = [expanded(source, -.01), expanded(target, -.01)];
+    const canUse = (line: readonly CardPosition[]) => {
+      const [approach, tip] = line.slice(-2);
+      return Math.hypot(tip.x - approach.x, tip.y - approach.y) >= minTargetApproach &&
+        clear(line, others) && clear(line, cardBodies);
+    };
+    // The nearest grid position can leave the centers of differently sized
+    // cards up to half a grid step apart. Align their connection points.
+    if (!separate) {
+      const verticalGap = Math.max(source.top, target.top) -
+        Math.min(source.top + source.height, target.top + target.height);
+      const horizontalGap = Math.max(source.left, target.left) -
+        Math.min(source.left + source.width, target.left + target.width);
+      const tolerance = cardGridSize / 2;
+      if (verticalGap > 0 && Math.abs(a.x - b.x) <= tolerance) {
+        const x = (a.x + b.x) / 2;
+        const line = [
+          { x, y: a.y < b.y ? source.top + source.height : source.top },
+          { x, y: a.y < b.y ? target.top : target.top + target.height },
+        ];
+        if (canUse(line)) return line;
+      }
+      if (horizontalGap > 0 && Math.abs(a.y - b.y) <= tolerance) {
+        const y = (a.y + b.y) / 2;
+        const line = [
+          { x: a.x < b.x ? source.left + source.width : source.left, y },
+          { x: a.x < b.x ? target.left : target.left + target.width, y },
+        ];
+        if (canUse(line)) return line;
+      }
+    }
     const bend = separate ? Math.min(42, length / 4) : 0;
     const middle = { x: (a.x + b.x) / 2 - (b.y - a.y) / length * bend,
       y: (a.y + b.y) / 2 + (b.x - a.x) / length * bend };
     const start = cardBorderPoint(source, a, middle);
     const end = cardBorderPoint(target, b, middle);
     const line = separate ? [start, middle, end] : [start, end];
-    if (clear(line, others) && clear(line, [expanded(source, -.01), expanded(target, -.01)])) return line;
+    if (canUse(line)) return line;
   }
   if (same) {
     const x = source.left + source.width;
