@@ -3093,6 +3093,37 @@ test("GUI-63 the sidebar explains the offline version before downloading it", as
   await expect(dialog).toHaveCount(0);
 });
 
+test("GUI-64 a selection stays visible on a compiler error line and can be deleted", async ({
+  page,
+}) => {
+  await project(page, "class Hund {\n    fun bellen() {\n        unknownCall()\n    }\n}");
+  await page.getByRole("button", { name: "Compile", exact: true }).click();
+  const editor = page.locator(".editor-dialog");
+  const errorLine = editor.locator(".cm-bluek-error-line");
+  const errorWord = editor.locator(".cm-bluek-error-span");
+  await expect(errorWord).toHaveText("unknownCall");
+  await errorWord.dblclick();
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe("unknownCall");
+  const selection = editor.locator(".cm-selectionBackground");
+  await expect(selection).toBeVisible();
+  const lineBounds = (await errorLine.boundingBox())!;
+  const selectionBounds = (await selection.boundingBox())!;
+  expect(selectionBounds.y).toBeGreaterThanOrEqual(lineBounds.y);
+  expect(selectionBounds.y).toBeLessThan(lineBounds.y + lineBounds.height);
+  const lineAlpha = await errorLine.evaluate((line) => {
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = getComputedStyle(line).backgroundColor;
+    context.fillRect(0, 0, 1, 1);
+    return context.getImageData(0, 0, 1, 1).data[3];
+  });
+  expect(lineAlpha).toBeGreaterThan(0);
+  expect(lineAlpha).toBeLessThan(128);
+  await page.keyboard.press("Backspace");
+  await expect(editor.locator(".cm-content")).not.toContainText("unknownCall");
+  await expect(errorLine).toHaveCount(0);
+});
+
 test("GUI-64 a compiler error is marked in the source and reported below the editor", async ({
   page,
 }) => {

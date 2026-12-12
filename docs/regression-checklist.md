@@ -13,6 +13,15 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Selection on diagnostic lines — 2026-12-12
+
+- GUI-64 (feedback issue 50): Error and warning line colors are translucent so
+  the editor's selection remains visible. The new browser case selects and
+  deletes an unresolved call. Chromium reproduced the opaque background
+  before the fix. GUI-64 and GUI-65 passed in Chromium and WebKit (5/5 each).
+  Typecheck passed. Firefox could not open its temporary profile. Visual
+  acceptance is pending.
+
 ### BluePlay template layout — 2026-12-10
 
 - GUI-76: BluePlay Template and BluePlay Example place all four library

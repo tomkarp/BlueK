@@ -50,13 +50,14 @@ const diagnosticDecorations = StateField.define<DecorationSet>({
 });
 
 const diagnosticTheme = EditorView.theme({
-  ".cm-bluek-error-line": { backgroundColor: "#fdecec" },
+  // CodeMirror draws selections behind the line content.
+  ".cm-bluek-error-line": { backgroundColor: "rgba(228, 42, 42, 0.12)" },
   ".cm-bluek-error-span": {
     textDecoration: "underline wavy #cc0000",
     textDecorationSkipInk: "none",
     textUnderlineOffset: "3px",
   },
-  ".cm-bluek-warning-line": { backgroundColor: "#fff6d6" },
+  ".cm-bluek-warning-line": { backgroundColor: "rgba(240, 178, 0, 0.16)" },
   ".cm-bluek-warning-span": {
     textDecoration: "underline wavy #c28a00",
     textDecorationSkipInk: "none",
