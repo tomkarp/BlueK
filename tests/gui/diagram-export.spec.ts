@@ -241,8 +241,9 @@ test("exports live crossing gaps, markers and captions at diagram zoom", async (
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Settings").click();
-  await page.getByRole("checkbox", { name: "Show associations" }).check();
   await page.getByRole("checkbox", { name: "Dark mode", exact: true }).check();
+  await button("Diagram").click();
+  await page.getByRole("checkbox", { name: "Show associations" }).check();
   await page.keyboard.press("Escape");
   await button("Diagram options").click();
   await page.getByRole("combobox", { name: "Diagram zoom" }).selectOption("125");

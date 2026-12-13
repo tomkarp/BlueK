@@ -7,6 +7,39 @@ const uiSettingsKey = "bluek-ui-settings";
 
 export const diagramZoomLevels = [50, 75, 100, 125, 150, 175, 200] as const;
 
+export const benchObjectSize = {
+  width: { min: 1, max: 320, default: 144 },
+  height: { min: 1, max: 180, default: 88 },
+};
+type BenchObjectAxis = keyof typeof benchObjectSize;
+export type BenchSettings = Record<BenchObjectAxis, number> & { autoZoom: boolean };
+
+const benchDefaults: BenchSettings = {
+  width: benchObjectSize.width.default,
+  height: benchObjectSize.height.default,
+  autoZoom: true,
+};
+
+function normalizedBenchSize(axis: BenchObjectAxis, value: unknown): number {
+  const size = benchObjectSize[axis];
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(size.min, Math.min(size.max, Math.round(value)))
+    : size.default;
+}
+
+const uiDefaults = {
+  diagramZoom: 100,
+  editorFontSize: 16,
+  terminalFontSize: 14,
+  vimMode: false,
+  darkMode: false,
+};
+const terminalClearDefaults: TerminalClearSettings = {
+  interactive: false,
+  codepad: false,
+  main: false,
+};
+
 export class WorkspaceUi {
   dialogError = $state("");
   selectedObjectId = $state("");
@@ -17,17 +50,40 @@ export class WorkspaceUi {
   paneSplit = $state(66);
   benchWidth: number | null = $state(null);
   benchOpen = $state(true);
+  benchSettings = $state({ ...benchDefaults });
+  setBenchObjectSize = (axis: BenchObjectAxis, value: number) => {
+    this.benchSettings[axis] = normalizedBenchSize(axis, value);
+    this.saveUiSettings();
+    return this.benchSettings[axis];
+  };
+  setBenchAutoZoom = (enabled: boolean) => {
+    this.benchSettings.autoZoom = enabled;
+    this.saveUiSettings();
+  };
+  resetBenchSettings = () => {
+    this.benchSettings = { ...benchDefaults };
+    this.saveUiSettings();
+  };
   settingsNotice = $state(false);
-  diagramZoom = $state(100);
-  editorFontSize = $state(16);
-  terminalFontSize = $state(14);
-  vimMode = $state(false);
-  darkMode = $state(false);
-  terminalAutoClear: TerminalClearSettings = $state({
-    interactive: false,
-    codepad: false,
-    main: false,
-  });
+  diagramZoom = $state(uiDefaults.diagramZoom);
+  editorFontSize = $state(uiDefaults.editorFontSize);
+  terminalFontSize = $state(uiDefaults.terminalFontSize);
+  vimMode = $state(uiDefaults.vimMode);
+  darkMode = $state(uiDefaults.darkMode);
+  terminalAutoClear = $state({ ...terminalClearDefaults });
+  resetTerminalSettings = () => {
+    this.terminalFontSize = uiDefaults.terminalFontSize;
+    this.terminalAutoClear = { ...terminalClearDefaults };
+    this.saveUiSettings();
+    this.saveTerminalSettings();
+  };
+  resetEditorSettings = () => {
+    this.editorFontSize = uiDefaults.editorFontSize;
+    if (this.vimMode === uiDefaults.vimMode) this.saveUiSettings();
+    else this.setVimMode(uiDefaults.vimMode);
+  };
+  resetDiagramZoom = () => this.setDiagramZoom(uiDefaults.diagramZoom);
+  resetAppearance = () => this.setDarkMode(uiDefaults.darkMode);
   restoreTerminalSettings = () => {
     try {
       const saved: unknown = JSON.parse(
@@ -46,6 +102,9 @@ export class WorkspaceUi {
   };
   setTerminalAutoClear = (trigger: TerminalClearTrigger, enabled: boolean) => {
     this.terminalAutoClear = { ...this.terminalAutoClear, [trigger]: enabled };
+    this.saveTerminalSettings();
+  };
+  private saveTerminalSettings = () => {
     try {
       window.localStorage.setItem(
         terminalSettingsKey,
@@ -62,8 +121,15 @@ export class WorkspaceUi {
       );
       if (!saved || typeof saved !== "object" || Array.isArray(saved)) return;
       const values = saved as Record<string, unknown>;
+      this.benchSettings = {
+        width: normalizedBenchSize("width", values.benchObjectWidth),
+        height: normalizedBenchSize("height", values.benchObjectHeight),
+        autoZoom: typeof values.benchAutoZoom === "boolean"
+          ? values.benchAutoZoom
+          : benchDefaults.autoZoom,
+      };
       this.darkMode = values.darkMode === true;
-      this.diagramZoom = diagramZoomLevels.find(scale => scale === values.diagramZoom) ?? 100;
+      this.diagramZoom = diagramZoomLevels.find(scale => scale === values.diagramZoom) ?? uiDefaults.diagramZoom;
       this.vimMode = values.vimMode === true;
       this.editorFontSize =
         typeof values.editorFontSize === "number" &&
@@ -71,14 +137,14 @@ export class WorkspaceUi {
         values.editorFontSize >= 10 &&
         values.editorFontSize <= 30
           ? values.editorFontSize
-          : 16;
+          : uiDefaults.editorFontSize;
       this.terminalFontSize =
         typeof values.terminalFontSize === "number" &&
         Number.isInteger(values.terminalFontSize) &&
         values.terminalFontSize >= 10 &&
         values.terminalFontSize <= 30
           ? values.terminalFontSize
-          : 14;
+          : uiDefaults.terminalFontSize;
     } catch {
       // Blocked or invalid storage leaves the default settings available.
     }
@@ -88,6 +154,9 @@ export class WorkspaceUi {
       window.localStorage.setItem(
         uiSettingsKey,
         JSON.stringify({
+          benchObjectWidth: this.benchSettings.width,
+          benchObjectHeight: this.benchSettings.height,
+          benchAutoZoom: this.benchSettings.autoZoom,
           darkMode: this.darkMode,
           diagramZoom: this.diagramZoom,
           vimMode: this.vimMode,

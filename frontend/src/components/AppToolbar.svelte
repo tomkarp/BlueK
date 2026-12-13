@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { diagramZoomLevels } from "../workspace/WorkspaceUi.svelte";
+  import type { Snippet } from "svelte";
   import { useLanguage } from "../i18n/Language.svelte";
   const language = useLanguage();
   const t = language.t;
@@ -21,19 +21,10 @@
     terminalOpen: boolean;
     terminalSplit: boolean;
     activeWindow: ActiveWindow;
-    showInheritance: boolean;
-    showAssociations: boolean;
-    showFunctions: boolean;
-    showPrivateElements: boolean;
-    umlMemberLimit: number;
-    diagramZoom: number;
-    setDiagramZoom: (scale: number) => void;
+    diagramSettings: Snippet<[boolean]>;
     autoLayout: () => void;
     collapseAll: () => void;
     canAutoLayout: boolean;
-    showTestClasses: boolean;
-    hasTestClasses: boolean;
-    toggleTestClasses: () => void;
     commitProjectName: (event: KeyboardEvent) => void;
   }
 
@@ -64,19 +55,10 @@
     terminalOpen = $bindable(),
     terminalSplit = $bindable(),
     activeWindow = $bindable(),
-    showInheritance = $bindable(),
-    showAssociations = $bindable(),
-    showFunctions = $bindable(),
-    showPrivateElements = $bindable(),
-    umlMemberLimit = $bindable(),
-    diagramZoom,
-    setDiagramZoom,
+    diagramSettings,
     autoLayout,
     collapseAll,
     canAutoLayout,
-    showTestClasses,
-    hasTestClasses,
-    toggleTestClasses,
     commitProjectName,
   }: Props = $props();
 </script>
@@ -186,28 +168,7 @@
       style:right={`${optionsPosition.right}px`}
       onbeforetoggle={(event) => { if (event.newState === "open") positionOptions(); }}
     >
-      <label><input type="checkbox" bind:checked={showInheritance} /> {t("ui.toolbar.showInheritanceArrows")}</label>
-      <label><input type="checkbox" bind:checked={showAssociations} /> {t("ui.toolbar.showAssociations")}</label>
-      <label><input type="checkbox" bind:checked={showFunctions} /> {t("ui.diagram.showFunctions")}</label>
-      <label><input type="checkbox" bind:checked={showPrivateElements} /> {t("ui.diagram.showPrivateElements")}</label>
-      <label class="diagram-limit">
-        {t("ui.diagram.zoom")}
-        <select value={diagramZoom} onchange={(event) => setDiagramZoom(Number(event.currentTarget.value))}>
-          {#each diagramZoomLevels as scale (scale)}
-            <option value={scale}>{scale}%</option>
-          {/each}
-        </select>
-      </label>
-      <label class="diagram-limit">
-        {t("ui.diagram.memberLimit")}
-        <input type="number" min="1" max="100" step="1" value={umlMemberLimit}
-          onchange={(event) => {
-            const value = event.currentTarget.valueAsNumber;
-            umlMemberLimit = Number.isFinite(value) ? Math.min(100, Math.max(1, Math.round(value))) : 3;
-            event.currentTarget.value = String(umlMemberLimit);
-          }}
-        />
-      </label>
+      {@render diagramSettings(false)}
       <div class="diagram-layout-actions">
         <button type="button" popovertarget={diagramOptionsId}
           popovertargetaction="hide" onclick={collapseAll}>{t("ui.diagram.collapseAll")}</button>
@@ -215,25 +176,6 @@
           popovertargetaction="hide" onclick={autoLayout}>{t("ui.diagram.autoLayout")}</button>
       </div>
     </div>
-    <button
-      class:active={hasTestClasses && showTestClasses}
-      class="toolbar-icon-button test-classes-button"
-      onclick={toggleTestClasses}
-      disabled={!hasTestClasses}
-      aria-label={showTestClasses
-        ? t("ui.toolbar.hideTestClasses")
-        : t("ui.toolbar.showTestClasses")}
-      title={showTestClasses
-        ? t("ui.toolbar.hideTestClasses")
-        : t("ui.toolbar.showTestClasses")}
-    >
-      <svg class="test-classes-icon" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M3 3h11l4 4v14H3z" />
-        <path d="M14 3v4h4" />
-        <path class="test-check-row-one" d="m6 11 1.5 1.5L10 10" />
-        <path class="test-check-row-two" d="m6 16 1.5 1.5L10 15" />
-      </svg>
-    </button>
   </div>
   <button
     class:active={terminalOpen}

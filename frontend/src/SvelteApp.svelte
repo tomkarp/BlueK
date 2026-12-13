@@ -35,7 +35,7 @@
   import ObjectBenchCodepad from "./components/ObjectBenchCodepad.svelte";
   import AppStatusBar from "./components/AppStatusBar.svelte";
   import CodepadContextMenu from "./components/CodepadContextMenu.svelte";
-  import { WorkspaceUi } from "./workspace/WorkspaceUi.svelte";
+  import { diagramZoomLevels, WorkspaceUi } from "./workspace/WorkspaceUi.svelte";
   import { ProjectWorkspace } from "./workspace/ProjectWorkspace.svelte";
   import { EditorWorkspace } from "./workspace/EditorWorkspace.svelte";
   import { ExecutionWorkspace } from "./workspace/ExecutionWorkspace.svelte";
@@ -543,6 +543,46 @@
   ondrop={handleProjectFileDrop}
 />
 
+{#snippet diagramSettings(inSettings: boolean)}
+  <label class:settings-field={inSettings} class:diagram-toggle={inSettings}>
+    <input type="checkbox" bind:checked={project.showInheritance} />
+    <span>{t("ui.toolbar.showInheritanceArrows")}</span>
+  </label>
+  <label class:settings-field={inSettings} class:diagram-toggle={inSettings}>
+    <input type="checkbox" bind:checked={project.showAssociations} />
+    <span>{t("ui.toolbar.showAssociations")}</span>
+  </label>
+  <label class:settings-field={inSettings} class:diagram-toggle={inSettings}>
+    <input type="checkbox" bind:checked={project.showFunctions} />
+    <span>{t("ui.diagram.showFunctions")}</span>
+  </label>
+  <label class:settings-field={inSettings} class:diagram-toggle={inSettings}>
+    <input type="checkbox" bind:checked={project.showTestClasses} />
+    <span>{t("ui.diagram.showTestClasses")}</span>
+  </label>
+  <label class:settings-field={inSettings} class:diagram-toggle={inSettings}>
+    <input type="checkbox" bind:checked={project.showPrivateElements} />
+    <span>{t("ui.diagram.showPrivateElements")}</span>
+  </label>
+  <label class="diagram-limit" class:settings-field={inSettings}>
+    <span>{t("ui.diagram.zoom")}</span>
+    <select value={ui.diagramZoom} onchange={(event) => ui.setDiagramZoom(Number(event.currentTarget.value))}>
+      {#each diagramZoomLevels as scale (scale)}
+        <option value={scale}>{scale}%</option>
+      {/each}
+    </select>
+  </label>
+  <label class="diagram-limit" class:settings-field={inSettings}>
+    <span>{t("ui.diagram.memberLimit")}</span>
+    <input type="number" min="1" max="100" step="1" value={project.umlMemberLimit}
+      onchange={(event) => {
+        project.setUmlMemberLimit(event.currentTarget.valueAsNumber);
+        event.currentTarget.value = String(project.umlMemberLimit);
+      }}
+    />
+  </label>
+{/snippet}
+
 <TerminalCardFonts />
 
 <div
@@ -590,19 +630,10 @@
     bind:terminalOpen={terminal.terminalOpen}
     bind:terminalSplit={terminal.terminalSplit}
     bind:activeWindow={ui.activeWindow}
-    bind:showInheritance={project.showInheritance}
-    bind:showAssociations={project.showAssociations}
-    bind:showFunctions={project.showFunctions}
-    bind:showPrivateElements={project.showPrivateElements}
-    bind:umlMemberLimit={project.umlMemberLimit}
-    diagramZoom={ui.diagramZoom}
-    setDiagramZoom={ui.setDiagramZoom}
+    {diagramSettings}
     autoLayout={() => classDiagram?.autoLayout()}
     collapseAll={() => classDiagram?.collapseAll()}
     canAutoLayout={project.displayFiles.length > 0}
-    showTestClasses={project.showTestClasses}
-    hasTestClasses={testFileIds.length > 0}
-    toggleTestClasses={project.toggleTestClasses}
     commitProjectName={project.commitProjectName}
   />
   <div class="body">
@@ -683,6 +714,7 @@
         bind:codepadOpen={session.codepadOpen}
         bind:benchOpen={ui.benchOpen}
         bench={objects.bench}
+        benchSettings={ui.benchSettings}
         fieldInput={objects.fieldInput}
         bind:selectedObjectId={ui.selectedObjectId}
         history={session.history}
@@ -1055,9 +1087,23 @@
     libraryId={project.library?.id || ""}
   />
   <SettingsDialogs
-    bind:showAssociations={project.showAssociations}
-    showInheritance={project.showInheritance}
-    toggleInheritance={project.toggleInheritance}
+    {diagramSettings}
+    benchSettings={ui.benchSettings}
+    setBenchObjectSize={ui.setBenchObjectSize}
+    setBenchAutoZoom={ui.setBenchAutoZoom}
+    resetSettings={{
+      general: () => {
+        ui.resetAppearance();
+        language.reset();
+      },
+      editor: ui.resetEditorSettings,
+      diagram: () => {
+        project.resetDiagramSettings();
+        ui.resetDiagramZoom();
+      },
+      objectBench: ui.resetBenchSettings,
+      terminal: ui.resetTerminalSettings,
+    }}
     openFeedback={() => {
       ui.shortcutsHelpOpen = false;
       feedback.show();

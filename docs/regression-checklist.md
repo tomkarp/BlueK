@@ -13,6 +13,68 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Diagram card cursor — 2026-12-13
+
+- GUI-75 verified the clickable cursor at rest and on press, and the
+  grabbing cursor after movement, before and after compilation in Chromium
+  and WebKit. Chromium also passed touch dragging, automatic canvas
+  scrolling, inheritance mode and BluePlay arrow updates. Typecheck passed.
+
+### Object bench reordering — 2026-12-13
+
+- GUI-115: The cards rearrange in place while dragging over a gap. The
+  browser test checks the visual order before dropping, restoration when
+  leaving the gap, placement between cards and at either end of the row,
+  appending new cards, and the moved object's inspector. The first
+  Chromium run exposed a stale preview over the moved card; checking the
+  pointer against visual card bounds corrected it. The Chromium retest and
+  the WebKit test passed, as did the Chromium sizing and inspector
+  regressions, typecheck and Runes.
+- Midpoint follow-up: GUI-115 passed in Chromium and WebKit. It checks
+  previews four pixels to either side of the midpoint, cancellation
+  outside the bench, and drops over cards and in gaps. Native WebKit drag
+  showed the preview but failed to commit a drop over the moved card.
+  Pointer capture corrected the drop. Chromium sizing and inspector
+  regressions and typecheck passed.
+- Cursor follow-up: Chromium and WebKit verified the clickable cursor
+  before movement and after dropping, and the grabbing cursor during drag.
+
+
+### Object bench settings — 2026-12-13
+
+- GUI-115 passed in Chromium and WebKit. It checks independent width and
+  height, auto zoom at intermediate and minimum sizes, scrolling, growth
+  back to the configured size, persistence and section reset. The first
+  Chromium run passed the other nine selected cases. Its GUI-115 large
+  viewport step needed the Codepad collapsed to leave room for full-size
+  cards. Both Firefox launches failed before the test because the temporary
+  profile could not be opened.
+- Follow-up: Auto zoom defaults to on and shrinks both dimensions to at
+  least 50% of their configured values. GUI-115 passed in Chromium and
+  WebKit with the 200 × 110 px cards reaching 100 × 55 px, with settings
+  below the previous floor (81 × 41 px) and with reset turning auto zoom
+  back on. The other five selected Chromium cases passed.
+- Typecheck, i18n and Runes passed. The workspace controller smoke test
+  stopped at the unresolved `virtual:bluek-project-templates` import.
+  User visual acceptance is pending.
+
+### Settings sections — 2026-12-13
+
+- GUI-74: General, Editor, Diagram and Terminal each have a reset for their
+  own options. Chromium and WebKit verified unchanged bounds at 390 × 520,
+  synchronization between the Diagram section and the toolbar, all four
+  resets, and the persisted defaults after reloading. The General reset
+  restores browser language detection. The German mobile Terminal panel was
+  visually checked. User acceptance is pending.
+- Typecheck, Runes, i18n and the offline build passed. The 35 selected
+  Chromium cases passed across the main run and the BluePlay routing retest.
+  They include the offline language and terminal settings case. WebKit
+  passed both GUI-74 settings cases and GUI-111 (3/3).
+- Initial Chromium failures came from test steps accessing Diagram or
+  General options before selecting the section, terminal menu selectors
+  targeting the file wrapper, and a stale German confirmation string.
+  Each case passed after updating its test.
+
 ### Selection on diagnostic lines — 2026-12-12
 
 - GUI-64 (feedback issue 50): Error and warning line colors are translucent so
@@ -167,8 +229,10 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   and UML, the terminal icon is last, and arrow visibility is controlled in
   General settings. Both UML tests and the toolbar and settings regressions
   passed in Chromium (4/4). Typecheck passed.
-- GUI-72 follow-up: Chromium passed the assertion that the test-class toggle
-  is disabled and has no active styling in a project without test classes.
+- GUI-72 and GUI-111 (2026-12-13): Both Chromium tests passed. The toolbar
+  has no test-class visibility button, and the checked-by-default Diagram
+  options checkbox hides and restores test cards while regular cards stay
+  visible. Typecheck and i18n checks passed.
 - GUI-170 corner styling: both Chromium UML tests passed, including an
   assertion that UML cards have square corners.
 - GUI-170 inheritance tool: the sidebar button is visible in both views.
@@ -958,7 +1022,7 @@ below. No universal performance guarantee is implied.
 | GUI-73 | Terminal splitter below the active BluePlay window | Passed in Chromium and WebKit, 2026-12-07 |
 | GUI-168 | Clicking the exposed part of an overlapping terminal or BluePlay world raises that window. Program output leaves an active world in front. | Passed in Chromium and WebKit, 2026-12-07. User visual acceptance pending. |
 | GUI-74 | Inheritance mode prompts for subclass then superclass | Recorded browser pass |
-| GUI-74 | Settings General/Editor/Terminal groups and English/German language choice | Chromium browser pass, 2026-10-12; `npm run typecheck` passed |
+| GUI-74 | Settings sections, stable dialog size, shared diagram options and section resets | Chromium browser pass, 2026-12-13; see dated results above |
 | GUI-75 | Diagram drag snaps to a 20 px grid | Recorded browser pass |
 | GUI-76 | BluePlay virtual-card/template placement order | Recorded browser pass |
 | GUI-80 | Editable project name, persistence and export naming | Format checks and direct browser inspection recorded; original Playwright run blocked by missing browser install; later full run recorded below |
@@ -1106,11 +1170,11 @@ below. No universal performance guarantee is implied.
 | GUI-108 | Clicking a card raises it; attached pair retains front class | Recorded targeted Chromium pass; user visual acceptance pending |
 | GUI-109 | New File free test class, usable as default without Test methods | Recorded targeted Chromium pass; user visual acceptance pending |
 | GUI-110 | Three toolbar view icons; download/help/settings below collapsible testing and alpha note | Recorded targeted Chromium pass; user visual acceptance pending |
-| GUI-111 | Test visibility icon has two checks, color-only state difference | Automated toggle coverage; revised icon visual acceptance pending |
+| GUI-111 | Test classes are shown by default and can be toggled in Diagram options | Chromium browser pass, 2026-12-13 |
 | GUI-112 | Three icon-only state actions under bench, default StateTest | Recorded targeted Chromium pass; user visual acceptance pending |
 | GUI-113 | State load/save avoids editor/test panel; replacement warning | Recorded targeted Chromium pass; user visual acceptance pending |
 | GUI-114 | Embedded Kotlin editor settings/highlighting/comments/format | Recorded targeted Chromium pass; user visual acceptance pending |
-| GUI-115 | Object bench scrolls to overflow objects | Recorded targeted Chromium pass; user visual acceptance pending |
+| GUI-115 | Object card size, auto zoom, overflow scrolling and drag-and-drop reordering | Chromium and WebKit browser pass, 2026-12-13; user visual acceptance pending |
 | RT-103 | Chronological init preparation, returned objects and shared references | Runtime/JVM checks passed; replay, not serialization |
 | GUI-116 | All test classes selectable before/without Test methods | Recorded targeted Chromium pass; user visual acceptance pending |
 | GUI-117 | init replacement warning and state-load error behavior | Recorded targeted Chromium pass; user visual acceptance pending |

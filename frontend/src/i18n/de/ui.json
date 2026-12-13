@@ -122,9 +122,7 @@
     "hideTerminal": "Terminal ausblenden",
     "showTerminal": "Terminal anzeigen",
     "hideInheritanceArrows": "Vererbungspfeile ausblenden",
-    "showInheritanceArrows": "Vererbungspfeile anzeigen",
-    "hideTestClasses": "Testklassen ausblenden",
-    "showTestClasses": "Testklassen anzeigen"
+    "showInheritanceArrows": "Vererbungspfeile anzeigen"
   },
   "blueplay": {
     "bluePlayWorld": "BluePlay – Welt",
@@ -185,6 +183,7 @@
     "properties": "Attribute",
     "methods": "Methoden",
     "options": "Diagrammoptionen",
+    "showTestClasses": "Testklassen anzeigen",
     "showFunctions": "Funktionen anzeigen",
     "showPrivateElements": "Private Elemente anzeigen",
     "zoom": "Diagrammzoom",
@@ -517,6 +516,11 @@
     "describeTheProjectHereMarkdownWorksHeadingBold": "Beschreibe das Projekt hier. Markdown: # Überschrift, **fett**, - Liste"
   },
   "settings": {
+    "objectBench": "Objektbereich",
+    "objectWidth": "Objektbreite (px)",
+    "objectHeight": "Objekthöhe (px)",
+    "objectAutoZoom": "Autozoom bei vollem Objektbereich",
+    "resetSection": "Diesen Bereich zurücksetzen",
     "terminalFontSize": "Schriftgröße des Terminals",
     "terminal": "Terminal",
     "clearTerminalBefore": "Automatisch löschen vor …",
@@ -524,6 +528,7 @@
     "codepadExecutions": "Codepad-Aufrufen",
     "mainStarts": "Starten von main",
     "clearTerminalFromCode": "Tipp: <code>print(\"\\u000C\")</code> löscht die Konsole im Kotlin-Code.",
+    "diagram": "Diagramm",
     "general": "Allgemein",
     "language": "Sprache",
     "darkMode": "Dunkles Design",

@@ -5,7 +5,9 @@ language explicitly selected in Settings takes precedence. The choice is stored
 under
 `bluek-language` in Local Storage, separately from projects and browser drafts.
 If storage is unavailable, switching works for the current page; a new page
-uses the browser language with English as fallback.
+uses the browser language with English as fallback. Resetting the General
+settings section removes the saved language choice and applies the browser
+language immediately.
 
 ## Ownership
 

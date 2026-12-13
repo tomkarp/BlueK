@@ -122,9 +122,7 @@
     "hideTerminal": "Hide terminal",
     "showTerminal": "Show terminal",
     "hideInheritanceArrows": "Hide inheritance arrows",
-    "showInheritanceArrows": "Show inheritance arrows",
-    "hideTestClasses": "Hide test classes",
-    "showTestClasses": "Show test classes"
+    "showInheritanceArrows": "Show inheritance arrows"
   },
   "blueplay": {
     "bluePlayWorld": "BluePlay – World",
@@ -185,6 +183,7 @@
     "properties": "Properties",
     "methods": "Methods",
     "options": "Diagram options",
+    "showTestClasses": "Show test classes",
     "showFunctions": "Show functions",
     "showPrivateElements": "Show private elements",
     "zoom": "Diagram zoom",
@@ -517,6 +516,11 @@
     "describeTheProjectHereMarkdownWorksHeadingBold": "Describe the project here. Markdown works: # Heading, **bold**, - list"
   },
   "settings": {
+    "objectBench": "Object bench",
+    "objectWidth": "Object width (px)",
+    "objectHeight": "Object height (px)",
+    "objectAutoZoom": "Auto zoom when the object bench is full",
+    "resetSection": "Reset this section",
     "terminalFontSize": "Terminal font size",
     "terminal": "Terminal",
     "clearTerminalBefore": "Automatically clear before …",
@@ -524,6 +528,7 @@
     "codepadExecutions": "Codepad executions",
     "mainStarts": "Starting main",
     "clearTerminalFromCode": "Tip: Use <code>print(\"\\u000C\")</code> in your Kotlin code to clear the console at any time.",
+    "diagram": "Diagram",
     "general": "General",
     "language": "Language",
     "darkMode": "Dark mode",

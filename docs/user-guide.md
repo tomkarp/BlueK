@@ -91,7 +91,15 @@ Compile errors point to the relevant file and source position.
 Right-click a class to create an instance. Right-click an object on the bench
 to call its methods; double-click to inspect it. Inspectors evaluate getters
 when opened or refreshed, so a getter can have effects or report an exception.
-Following a stored object reference does not create a new object.
+Following a stored object reference does not create a new object. Drag an
+object card to reorder the bench. The preview places it before or after a
+card as you cross that card’s midpoint. Gaps also accept drops.
+
+Under **Settings → Object bench**, set the width and height of object cards
+independently. Auto zoom is on by default. It shrinks cards to fit the
+available space, down to half the configured width and height, and restores
+the configured size when there is room. Scroll the bench to reach additional
+objects once that limit is reached.
 
 The codepad accepts expressions and statements. Variables remain available
 until Compile or Reset. Use **Get** on a result to put it on the object bench.

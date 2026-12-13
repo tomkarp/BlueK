@@ -62,6 +62,7 @@ async function settings(
 ) {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  await dialog.getByRole("button", { name: "Terminal", exact: true }).click();
   for (const [key, value] of Object.entries(enabled)) {
     await dialog
       .getByLabel(labels[key as keyof typeof labels], { exact: true })
@@ -97,6 +98,7 @@ test("GUI-139 Terminal settings default off, persist independently and translate
   await load(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  await dialog.getByRole("button", { name: "Terminal", exact: true }).click();
   for (const label of Object.values(labels))
     await expect(dialog.getByLabel(label, { exact: true })).not.toBeChecked();
   await expect(dialog.locator(".settings-hint code")).toHaveText(
@@ -111,6 +113,7 @@ test("GUI-139 Terminal settings default off, persist independently and translate
   await settings(page, { interactive: true, main: true });
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await dialog.getByRole("button", { name: "Terminal", exact: true }).click();
   await expect(
     dialog.getByLabel(labels.interactive, { exact: true }),
   ).toBeChecked();
@@ -118,11 +121,13 @@ test("GUI-139 Terminal settings default off, persist independently and translate
     dialog.getByLabel(labels.codepad, { exact: true }),
   ).not.toBeChecked();
   await expect(dialog.getByLabel(labels.main, { exact: true })).toBeChecked();
+  await dialog.getByRole("button", { name: "General", exact: true }).click();
   await dialog.getByLabel("Language", { exact: true }).selectOption("de");
   const german = page.getByRole("dialog", {
     name: "Einstellungen",
     exact: true,
   });
+  await german.getByRole("button", { name: "Terminal", exact: true }).click();
   await expect(
     german.getByLabel(
       "Interaktiven Aufrufen",
@@ -193,12 +198,12 @@ test("GUI-139 Interactive clearing covers constructors, methods, functions, comp
   await load(page);
   await seed(page);
   await settings(page, { interactive: true });
-  await menu(page, '.classcard[aria-label="Counter"]', /^Counter\(/);
+  await menu(page, '.uml-title[aria-label="Counter"]', /^Counter\(/);
   const create = page.locator(".create-object-dialog");
   await expect(terminal(page)).toContainText("OLD");
   await create.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(terminal(page)).toContainText("OLD");
-  await menu(page, '.classcard[aria-label="Counter"]', /^Counter\(/);
+  await menu(page, '.uml-title[aria-label="Counter"]', /^Counter\(/);
   await create.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.locator(".bench .object")).toHaveCount(1);
   await expect(terminal(page)).toHaveText("constructed\n");
@@ -208,13 +213,13 @@ test("GUI-139 Interactive clearing covers constructors, methods, functions, comp
   await menu(page, ".bench .object", /silent\(/);
   await expect(terminal(page)).toHaveText("");
   await seed(page);
-  await menu(page, '.classcard[aria-label="Program"]', /hello\(/);
+  await menu(page, '.uml-title[aria-label="Program"]', /hello\(/);
   await expect(terminal(page)).toHaveText("function\n");
   await seed(page);
-  await menu(page, '.classcard[aria-label="Counter"]', /hello\(/);
+  await menu(page, '.uml-title[aria-label="Counter"]', /hello\(/);
   await expect(terminal(page)).toHaveText("companion\n");
   await seed(page);
-  await menu(page, '.classcard[aria-label="Program"]', /main\(/);
+  await menu(page, '.uml-title[aria-label="Program"]', /main\(/);
   await expect(terminal(page)).toHaveText("main\n");
   await seed(page);
   await page.getByRole("button", { name: "Start main", exact: true }).click();
@@ -225,7 +230,7 @@ test("GUI-139 Confirmed interactive calls clear only after argument validation a
   page,
 }) => {
   await load(page);
-  await menu(page, '.classcard[aria-label="Counter"]', /^Counter\(/);
+  await menu(page, '.uml-title[aria-label="Counter"]', /^Counter\(/);
   await page
     .locator(".create-object-dialog")
     .getByRole("button", { name: "Create", exact: true })
@@ -336,6 +341,7 @@ test("GUI-139 Invalid and blocked settings storage falls back safely and permits
   await load(page);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  await dialog.getByRole("button", { name: "Terminal", exact: true }).click();
   await expect(
     dialog.getByLabel(labels.interactive, { exact: true }),
   ).not.toBeChecked();

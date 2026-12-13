@@ -29,7 +29,7 @@
     "objectBench": "<strong>Object bench:</strong> named live objects.",
     "codepad": "<strong>Object bench and Codepad:</strong> In the split view, the left arrow hides the Codepad and the right arrow hides the object bench. Each single-pane view has one arrow to restore the split view.",
     "terminal": "<strong>Terminal:</strong> program output and input. Its top-right icon cycles between closed, window and split views.",
-    "viewIcons": "<strong>View icons:</strong> terminal, inheritance arrows and test-class visibility.",
+    "viewIcons": "<strong>View:</strong> Use the terminal icon to open the terminal. Change diagram display options from the toolbar or under Settings → Diagram.",
     "utilities": "<strong>Bottom-left icons:</strong> offline download, Help and Settings. Settings controls dark mode, editor font size and Vim mode.",
     "main": "Choose <strong>Kotlin Functions</strong> in New File and write <code>fun main() { /* your code */ }</code>. Start main is disabled without an entry point. With several entry points, choose the file each time. <code>main(args: Array&lt;String&gt;)</code> receives an empty array.",
     "freshSession": "<strong>Compile</strong> creates a fresh session and clears live objects and codepad variables. Source changes require recompilation. <strong>Stop</strong> ends a running operation, including an endless loop or input wait.",

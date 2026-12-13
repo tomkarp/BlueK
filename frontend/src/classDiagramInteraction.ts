@@ -32,7 +32,12 @@ export function createDiagramInteraction(host: DiagramInteractionHost) {
       dy: event.clientY - bounds.top + canvas.scrollTop - position.y,
     };
     const move = (next: PointerEvent) => {
-      if (next.pointerId === event.pointerId) moveCard(next, file);
+      if (next.pointerId !== event.pointerId) return;
+      if (!pointer) {
+        if (Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) < 5) return;
+        canvas.classList.add("dragging-card");
+      }
+      moveCard(next, file);
     };
     const finish = (next: PointerEvent) => {
       if (next.pointerId === event.pointerId) stop();
@@ -42,6 +47,7 @@ export function createDiagramInteraction(host: DiagramInteractionHost) {
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
       window.removeEventListener("blur", stop);
+      canvas.classList.remove("dragging-card");
       endCardDrag();
     };
     window.addEventListener("pointermove", move);

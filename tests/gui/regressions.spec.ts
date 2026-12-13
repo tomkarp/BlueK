@@ -418,6 +418,7 @@ test("GUI-39 editor font size is configurable in Settings", async ({
   await page.locator(".classcard").dblclick();
   await page.getByLabel("Settings", { exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Editor", exact: true }).click();
   const fontSize = settings.getByLabel("Font size", { exact: true });
   await expect(fontSize.locator("option")).toHaveCount(21);
   await expect(fontSize.locator("option").first()).toHaveAttribute(
@@ -468,6 +469,7 @@ test("GUI-39 line numbers stay aligned after inserting lines at the beginning", 
   const editor = page.locator(".editor-dialog");
   const content = editor.locator(".cm-content");
   await page.getByLabel("Settings", { exact: true }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Editor", exact: true }).click();
   await page.getByRole("dialog", { name: "Settings" }).getByLabel("Font size", { exact: true }).selectOption("30");
   await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Close" }).click();
   await content.click();
@@ -1955,11 +1957,28 @@ test("GUI-07 every value can be placed on the bench", async ({ page }) => {
   }
 });
 
-test("GUI-115 object bench scrolls to objects beyond its visible area", async ({
+test("GUI-115 object bench scrolls and auto zoom respects its minimum size", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 960, height: 600 });
   await project(page, "class Hund {}");
+  const openBenchSettings = async () => {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await settings.getByRole("button", { name: "Object bench", exact: true }).click();
+  };
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const width = settings.getByRole("spinbutton", { name: "Object width (px)" });
+  const height = settings.getByRole("spinbutton", { name: "Object height (px)" });
+  const autoZoom = settings.getByRole("checkbox", { name: "Auto zoom when the object bench is full" });
+  const close = settings.getByRole("button", { name: "Close", exact: true });
+
+  await openBenchSettings();
+  await expect(width).toHaveValue("144");
+  await expect(height).toHaveValue("88");
+  await expect(autoZoom).toBeChecked();
+  await autoZoom.uncheck();
+  await close.click();
+
   for (let index = 1; index <= 12; index++) {
     const entry = await evaluate(page, "Hund()");
     await entry.getByRole("button").click();
@@ -1999,6 +2018,129 @@ test("GUI-115 object bench scrolls to objects beyond its visible area", async ({
       }),
     )
     .toBe(true);
+
+  await openBenchSettings();
+  await expect(width).toHaveValue("144");
+  await expect(height).toHaveValue("88");
+  await expect(autoZoom).not.toBeChecked();
+  await width.fill("200");
+  await height.fill("110");
+  await height.press("Tab");
+  await expect(last).toHaveCSS("width", "200px");
+  await expect(last).toHaveCSS("height", "110px");
+
+  await autoZoom.check();
+  await close.click();
+  await expect(last).toHaveCSS("width", "100px");
+  await expect(last).toHaveCSS("height", "55px");
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await expect.poll(() => bench.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await expect.poll(async () => (await last.boundingBox())!.width).toBeGreaterThan(100);
+  await expect.poll(async () => (await last.boundingBox())!.width).toBeLessThan(200);
+
+  await page.setViewportSize({ width: 2000, height: 1300 });
+  await page.getByRole("button", { name: "Collapse Codepad", exact: true }).click();
+  await expect(last).toHaveCSS("width", "200px");
+  await expect(last).toHaveCSS("height", "110px");
+
+  await openBenchSettings();
+  await width.fill("81");
+  await height.fill("41");
+  await height.press("Tab");
+  await close.click();
+  await expect(last).toHaveCSS("width", "81px");
+  await expect(last).toHaveCSS("height", "41px");
+
+  await page.reload();
+  await openBenchSettings();
+  await expect(width).toHaveValue("81");
+  await expect(height).toHaveValue("41");
+  await expect(autoZoom).toBeChecked();
+  await settings.getByRole("button", { name: "Reset this section" }).click();
+  await expect(width).toHaveValue("144");
+  await expect(height).toHaveValue("88");
+  await expect(autoZoom).toBeChecked();
+});
+
+test("GUI-115 object bench cards can be reordered without changing their identities", async ({ page }) => {
+  await project(page, "class Hund {}");
+  async function add(name: string) {
+    await (await evaluate(page, "Hund()")).getByRole("button").click();
+    await page.getByLabel("Name of instance").fill(name);
+    await page.getByRole("button", { name: "OK", exact: true }).click();
+  }
+  for (const name of ["first", "second", "third"]) await add(name);
+  const bench = page.locator(".bench");
+  const cards = bench.getByRole("button");
+  const card = (name: string) => bench.locator(".object").filter({ hasText: new RegExp(`^${name}:`) });
+  await expect(cards).toHaveText(["first:Hund", "second:Hund", "third:Hund"]);
+
+  const box = async (name: string) => (await card(name).boundingBox())!;
+  const visualOrder = () => cards.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y } = element.getBoundingClientRect();
+      return { x, y, name: element.textContent!.trim() };
+    }).sort((a, b) => a.y - b.y || a.x - b.x).map(({ name }) => name),
+  );
+  async function dragToPreview(name: string, x: number, y: number, expected: string[]) {
+    const source = await box(name);
+    await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+    await expect(card(name)).toHaveCSS("cursor", "pointer");
+    await page.mouse.down();
+    await expect(card(name)).toHaveCSS("cursor", "pointer");
+    await page.mouse.move(x, y, { steps: 12 });
+    await page.mouse.move(x, y);
+    await expect.poll(visualOrder).toEqual(expected);
+    await expect(bench).toHaveCSS("cursor", "grabbing");
+  }
+
+  const last = await box("third");
+  const midpoint = last.x + last.width / 2;
+  const rowY = last.y + last.height / 2;
+  const beforeLast = ["second:Hund", "first:Hund", "third:Hund"];
+  const endOrder = ["second:Hund", "third:Hund", "first:Hund"];
+
+  await dragToPreview("first", midpoint - 4, rowY, beforeLast);
+  await page.mouse.move(midpoint + 4, rowY, { steps: 4 });
+  await page.mouse.move(midpoint + 4, rowY);
+  await expect.poll(visualOrder).toEqual(endOrder);
+
+  // Leaving the bench restores the original order.
+  const benchBounds = (await bench.boundingBox())!;
+  await page.mouse.move(midpoint, benchBounds.y - 6, { steps: 4 });
+  await page.mouse.move(midpoint, benchBounds.y - 6);
+  await expect.poll(visualOrder).toEqual(["first:Hund", "second:Hund", "third:Hund"]);
+  await page.mouse.up();
+  await expect(cards).toHaveText(["first:Hund", "second:Hund", "third:Hund"]);
+
+  await dragToPreview("first", midpoint + 4, rowY, endOrder);
+  await page.mouse.up();
+  await expect(cards).toHaveText(endOrder);
+  await expect(card("first")).toHaveCSS("cursor", "pointer");
+
+  const second = await box("second");
+  const third = await box("third");
+  await dragToPreview(
+    "first",
+    (second.x + second.width + third.x) / 2,
+    second.y + second.height / 2,
+    ["second:Hund", "first:Hund", "third:Hund"],
+  );
+  await page.mouse.up();
+  await expect(cards).toHaveText(["second:Hund", "first:Hund", "third:Hund"]);
+
+  const leading = await box("second");
+  await dragToPreview("third", leading.x + leading.width / 4, leading.y + leading.height / 2,
+    ["third:Hund", "second:Hund", "first:Hund"]);
+  await page.mouse.up();
+  await add("fourth");
+  await expect(cards).toHaveText(["third:Hund", "second:Hund", "first:Hund", "fourth:Hund"]);
+
+  await card("third").dblclick();
+  await expect(page.locator(".inspector")).toContainText("third");
 });
 
 test("GUI-18 primitive inspectors stay compact, show their type and the active inspector is on top", async ({
@@ -3737,6 +3879,7 @@ test("GUI-68 the editor has a Vim mode that stays off until it is switched on", 
   // The settings show the same switch, and switching it off there ends the mode.
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.getByRole("button", { name: "Editor", exact: true }).click();
   const toggle = settings.getByLabel("Vim mode", { exact: true });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
@@ -3924,35 +4067,125 @@ test("GUI-71 Dark mode can be switched on and off in Settings", async ({
   await expect(editor).not.toHaveCSS("background-color", "rgb(30, 30, 30)");
 });
 
-test("GUI-74 Settings are grouped into General, Editor and Terminal with English and German language choices", async ({
+test("GUI-74 Settings sections keep the same size and share diagram options with the toolbar", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 520 });
   await project(page);
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const settingsButton = page.getByRole("button", { name: "Settings", exact: true });
+  await settingsButton.click();
   const settings = page.getByRole("dialog", { name: "Settings" });
-  const sections = settings.locator(".settings-section");
-  await expect(sections).toHaveCount(3);
-  await expect(
-    sections.nth(0).getByRole("heading", { name: "General", exact: true }),
-  ).toBeVisible();
-  await expect(
-    sections.nth(1).getByRole("heading", { name: "Editor", exact: true }),
-  ).toBeVisible();
-  await expect(
-    sections.nth(2).getByRole("heading", { name: "Terminal", exact: true }),
-  ).toBeVisible();
+  const switchSection = (name: string) => settings.getByRole("button", { name, exact: true }).click();
+  const initialBounds = await settings.boundingBox();
+
   const language = settings.getByLabel("Language", { exact: true });
   await expect(language).toHaveValue("en");
   await expect(language.locator("option")).toHaveText(["English", "Deutsch"]);
-  await expect(
-    sections.nth(0).getByLabel("Dark mode", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    sections.nth(1).getByLabel("Font size", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    sections.nth(1).getByLabel("Vim mode", { exact: true }),
-  ).toBeVisible();
+  await expect(settings.getByLabel("Dark mode", { exact: true })).toBeVisible();
+
+  await switchSection("Editor");
+  await expect(settings.getByLabel("Font size", { exact: true })).toBeVisible();
+  await expect(settings.getByLabel("Vim mode", { exact: true })).toBeVisible();
+  expect(await settings.boundingBox()).toEqual(initialBounds);
+  await switchSection("Terminal");
+  await expect(settings.getByLabel("Terminal font size", { exact: true })).toBeVisible();
+  expect(await settings.boundingBox()).toEqual(initialBounds);
+  await switchSection("Diagram");
+  await expect(settings.getByRole("region", { name: "Diagram", exact: true }).locator("input, select")).toHaveCount(7);
+  const testClasses = page.getByRole("checkbox", { name: "Show test classes" });
+  const zoom = page.getByRole("combobox", { name: "Diagram zoom" });
+  await expect(testClasses).toBeChecked();
+  await testClasses.uncheck();
+  await zoom.selectOption("125");
+  expect(await settings.boundingBox()).toEqual(initialBounds);
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
+
+  await page.getByRole("button", { name: "Diagram options", exact: true }).click();
+  await expect(testClasses).not.toBeChecked();
+  await expect(zoom).toHaveValue("125");
+  await testClasses.check();
+  await zoom.selectOption("150");
+  await page.keyboard.press("Escape");
+  await settingsButton.click();
+  await switchSection("Diagram");
+  await expect(testClasses).toBeChecked();
+  await expect(zoom).toHaveValue("150");
+});
+
+test("GUI-74 each settings section resets only its own values", async ({ page }) => {
+  await project(page);
+  const openSettings = () => page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettings();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  const switchSection = (name: string) => settings.getByRole("button", { name, exact: true }).click();
+  const reset = settings.getByRole("button", { name: "Reset this section" });
+  const checkbox = (name: string) => settings.getByRole("checkbox", { name, exact: true });
+  const select = (name: string) => settings.getByRole("combobox", { name, exact: true });
+  await checkbox("Dark mode").check();
+
+  await switchSection("Editor");
+  await checkbox("Vim mode").check();
+  await select("Font size").selectOption("21");
+
+  await switchSection("Terminal");
+  await select("Terminal font size").selectOption("20");
+  await checkbox("Interactive calls").check();
+
+  await switchSection("Diagram");
+  const diagramDefaults = [
+    ["Show inheritance arrows", true],
+    ["Show associations", false],
+    ["Show functions", true],
+    ["Show test classes", true],
+    ["Show private elements", false],
+  ] as const;
+  for (const [label, enabled] of diagramDefaults) {
+    await checkbox(label).setChecked(!enabled);
+  }
+  await select("Diagram zoom").selectOption("150");
+  const memberLimit = settings.getByRole("spinbutton", { name: "Preview rows per section" });
+  await memberLimit.fill("8");
+  await memberLimit.press("Tab");
+  await reset.click();
+  for (const [label, enabled] of diagramDefaults) {
+    await expect(checkbox(label)).toBeChecked({ checked: enabled });
+  }
+  await expect(select("Diagram zoom")).toHaveValue("100");
+  await expect(memberLimit).toHaveValue("3");
+
+  await switchSection("Editor");
+  await expect(select("Font size")).toHaveValue("21");
+  await expect(checkbox("Vim mode")).toBeChecked();
+  await reset.click();
+  await expect(select("Font size")).toHaveValue("16");
+  await expect(checkbox("Vim mode")).not.toBeChecked();
+
+  await switchSection("Terminal");
+  await expect(select("Terminal font size")).toHaveValue("20");
+  await expect(checkbox("Interactive calls")).toBeChecked();
+  await reset.click();
+  await expect(select("Terminal font size")).toHaveValue("14");
+  await expect(checkbox("Interactive calls")).not.toBeChecked();
+
+  await switchSection("General");
+  await expect(checkbox("Dark mode")).toBeChecked();
+  await select("Language").selectOption("de");
+  await page.getByRole("button", { name: "Diesen Bereich zurücksetzen", exact: true }).click();
+  await expect(select("Language")).toHaveValue("en");
+  await expect(checkbox("Dark mode")).not.toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem("bluek-language"))).toBeNull();
+
+  await page.reload();
+  await openSettings();
+  await expect(checkbox("Dark mode")).not.toBeChecked();
+  await switchSection("Editor");
+  await expect(select("Font size")).toHaveValue("16");
+  await expect(checkbox("Vim mode")).not.toBeChecked();
+  await switchSection("Terminal");
+  await expect(select("Terminal font size")).toHaveValue("14");
+  await expect(checkbox("Interactive calls")).not.toBeChecked();
+  await switchSection("Diagram");
+  await expect(select("Diagram zoom")).toHaveValue("100");
 });
 
 test("GUI-72 the toolbar switches to icon-only mode by its own width, not the window width", async ({
@@ -3974,9 +4207,7 @@ test("GUI-72 the toolbar switches to icon-only mode by its own width, not the wi
   await expect(diagramOptions).toBeVisible();
   await expect(diagramOptions.locator("svg")).toBeVisible();
   await expect(diagramOptions).toHaveText("");
-  const testClasses = page.locator(".test-classes-button");
-  await expect(testClasses).toBeDisabled();
-  await expect(testClasses).not.toHaveClass(/\bactive\b/);
+  await expect(page.getByRole("button", { name: /^(Show|Hide) test classes$/ })).toHaveCount(0);
   await expect(page.locator(".toolbar > button:last-of-type")).toHaveAccessibleName("Hide terminal");
   await expect(
     page.getByRole("button", { name: "Settings", exact: true }),
@@ -4033,15 +4264,21 @@ test("GUI-75 class cards snap to a shared invisible grid while dragging", async 
   }
 
   async function dragBy(card: typeof first, dx: number, dy: number) {
-    const box = (await card.boundingBox())!;
+    const title = card.getByRole("button").first();
+    const handle = (await title.count()) ? title : card;
+    const box = (await handle.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(handle).toHaveCSS("cursor", "pointer");
     await page.mouse.down();
+    await expect(handle).toHaveCSS("cursor", "pointer");
     await page.mouse.move(
       box.x + box.width / 2 + dx,
       box.y + box.height / 2 + dy,
       { steps: 4 },
     );
+    await expect(handle).toHaveCSS("cursor", "grabbing");
     await page.mouse.up();
+    await expect(handle).toHaveCSS("cursor", "pointer");
   }
 
   await dragBy(first, 137, 77);
@@ -4049,6 +4286,8 @@ test("GUI-75 class cards snap to a shared invisible grid while dragging", async 
   expect(firstPosition.x % 20).toBe(0);
   expect(firstPosition.y % 20).toBe(0);
 
+  await page.getByRole("button", { name: "Compile", exact: true }).click();
+  await expect(second.locator(".uml-title")).toBeVisible();
   const secondPosition = await position(second);
   await dragBy(
     second,

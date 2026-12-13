@@ -137,6 +137,7 @@ test("the unified diagram derives relationships and editor links from the compil
   await expect(page.locator('[data-uml-relation="realization"]')).toHaveCount(1);
   await expect(page.locator('[data-uml-relation="association"]')).toHaveCount(0);
   await button("Settings").click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Diagram", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Show inheritance arrows" })).toBeChecked();
   const associations = page.getByRole("checkbox", { name: "Show associations" });
   await expect(associations).not.toBeChecked();
@@ -168,6 +169,7 @@ test("the unified diagram derives relationships and editor links from the compil
   expect(parseFloat(movedLeft)).toBe(parseFloat(originalPosition.left) + 40);
 
   await button("Settings").click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Diagram", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Show inheritance arrows" })).toBeChecked();
   await page.getByRole("checkbox", { name: "Show associations" }).uncheck();
   await page.keyboard.press("Escape");
@@ -246,6 +248,7 @@ test("BluePlay UML shows standard classes and links project subclasses to them",
   expect(await position("World")).toBe("0px");
   expect(parseFloat(await position("Main"))).toBeGreaterThan(parseFloat(await position("Sprite")));
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Diagram", exact: true }).click();
   await page.getByRole("checkbox", { name: "Show associations" }).check();
   await page.keyboard.press("Escape");
   await expect(layer.locator(".uml-relations text").getByText("icon", { exact: true })).toBeAttached();
@@ -840,6 +843,7 @@ test("BluePlay separates world, image and background routes and recomputes them 
   await page.goto(url(project));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Settings").click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Diagram", exact: true }).click();
   await page.getByRole("checkbox", { name: "Show associations" }).check();
   await page.keyboard.press("Escape");
   await expect(page.locator(".inheritance-shaft")).toHaveCount(3);
@@ -915,6 +919,7 @@ test("BluePlay separates world, image and background routes and recomputes them 
   await testInfo.attach("BluePlay routes in light mode", { path: light });
 
   await button("Settings").click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "General", exact: true }).click();
   await page.getByRole("checkbox", { name: "Dark mode", exact: true }).check();
   await page.keyboard.press("Escape");
   await button("Diagram options").click();
@@ -943,6 +948,7 @@ test("BluePlay separates world, image and background routes and recomputes them 
   const reopened = await page.context().newPage();
   await reopened.goto(url(saved));
   await reopened.getByRole("button", { name: "Settings", exact: true }).click();
+  await reopened.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Diagram", exact: true }).click();
   await reopened.getByRole("checkbox", { name: "Show associations" }).check();
   await reopened.keyboard.press("Escape");
   await reopened.getByRole("button", { name: "Compile", exact: true }).click();
@@ -966,6 +972,7 @@ test("dragging Image along its row keeps the background arrow on its top edge", 
   await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Settings").click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Diagram", exact: true }).click();
   await page.getByRole("checkbox", { name: "Show associations" }).check();
   await page.keyboard.press("Escape");
   await button("Compile").click();

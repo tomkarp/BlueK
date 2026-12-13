@@ -72,6 +72,15 @@ export class Language {
       /* Storage is optional. */
     }
   };
+  reset = () => {
+    this.locale = browserLocale(navigator.language);
+    this.notify();
+    try {
+      localStorage.removeItem(storageKey);
+    } catch {
+      /* Storage is optional. */
+    }
+  };
   /** Read the current locale when called so render effects track language changes. */
   t = (
     key: MessageKey,

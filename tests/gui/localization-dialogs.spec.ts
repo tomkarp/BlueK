@@ -43,7 +43,7 @@ test("GUI-130 native confirmations localize; switching back preserves edited cod
   await expect
     .poll(() => message)
     .toBe(
-      "Das ersetzt das aktuell geöffnete Projekt und seine automatische Sicherung in diesem Tab. Fortfahren?",
+      "Das ersetzt das aktuell geöffnete Projekt und seine Wiederherstellungskopie. Fortfahren?",
     );
   await expect(page.getByLabel("Projektname")).toHaveValue("Keep my name");
   await page.getByRole("button", { name: "Abbrechen", exact: true }).click();

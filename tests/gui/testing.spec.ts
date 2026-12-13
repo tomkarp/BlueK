@@ -744,49 +744,21 @@ test("GUI-110 testing actions collapse by default and utility icons stay below t
 
 });
 
-test("GUI-111 toolbar button toggles all test classes", async ({ page }) => {
+test("GUI-111 diagram option toggles all test classes", async ({ page }) => {
   await load(page, payload());
-  const toolbar = page.locator(".toolbar-options");
   const testCard = page.locator(".classcard.test-card");
   const classCard = page.locator(".classcard:not(.test-card)");
-  const toggle = toolbar.getByRole("button", { name: "Hide test classes" });
-  await expect(toggle.locator(".test-check-row-one")).toHaveCount(1);
-  await expect(toggle.locator(".test-check-row-two")).toHaveCount(1);
-  const iconPaths = async () =>
-    toggle
-      .locator(".test-classes-icon path")
-      .evaluateAll((paths) => paths.map((path) => path.getAttribute("d")));
-  const visibleIconShape = await iconPaths();
-  const visibleColor = await toggle.evaluate(
-    (button) => getComputedStyle(button).color,
-  );
-  expect(visibleIconShape).toHaveLength(4);
   await expect(testCard).toBeVisible();
   await expect(classCard).toBeVisible();
 
-  await toggle.click();
+  await page.getByRole("button", { name: "Diagram options", exact: true }).click();
+  const toggle = page.getByRole("checkbox", { name: "Show test classes" });
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
   await expect(testCard).toBeHidden();
   await expect(classCard).toBeVisible();
-  const hiddenToggle = toolbar.getByRole("button", {
-    name: "Show test classes",
-  });
-  await expect(hiddenToggle.locator(".test-check-row-one")).toHaveCount(1);
-  await expect(hiddenToggle.locator(".test-check-row-two")).toHaveCount(1);
-  const hiddenIconShape = await hiddenToggle
-    .locator(".test-classes-icon path")
-    .evaluateAll((paths) => paths.map((path) => path.getAttribute("d")));
-  expect(hiddenIconShape).toEqual(visibleIconShape);
-  expect(
-    await hiddenToggle.evaluate((button) => getComputedStyle(button).color),
-  ).not.toBe(visibleColor);
-  const showButton = toolbar.getByRole("button", {
-    name: "Show test classes",
-  });
-  await expect(showButton).toBeEnabled();
-  await showButton.click();
+  await toggle.check();
   await expect(testCard).toBeVisible();
-  await toolbar.getByRole("button", { name: "Hide test classes" }).click();
-  await expect(testCard).toBeHidden();
 });
 
 test("GUI-112 object bench state shortcuts create, reuse and change the default test class", async ({

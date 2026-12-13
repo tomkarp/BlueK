@@ -153,6 +153,15 @@ interface ProjectWorkspaceHost {
   >;
 }
 
+const diagramDefaults = {
+  showFunctions: true,
+  showPrivateElements: false,
+  umlMemberLimit: 3,
+  showAssociations: false,
+  showInheritance: true,
+  showTestClasses: true,
+};
+
 export class ProjectWorkspace {
   constructor(private readonly host: ProjectWorkspaceHost) {}
   private pendingClassRenames = new Map<string, { oldName: string; baseline: ProjectFile[] }>();
@@ -242,16 +251,16 @@ export class ProjectWorkspace {
     | "functions" = $state("class");
   inheritanceMode = $state(false);
   inheritanceSelection = $state("");
-  showFunctions = $state(true);
-  showPrivateElements = $state(false);
-  umlMemberLimit = $state(3);
+  showFunctions = $state(diagramDefaults.showFunctions);
+  showPrivateElements = $state(diagramDefaults.showPrivateElements);
+  umlMemberLimit = $state(diagramDefaults.umlMemberLimit);
   applyAutoLayout = (positions: Record<string, CardPosition>) => {
     if (!Object.keys(positions).length) return;
     this.cardPositions = { ...this.cardPositions, ...positions };
   };
-  showAssociations = $state(false);
-  showInheritance = $state(true);
-  showTestClasses = $state(true);
+  showAssociations = $state(diagramDefaults.showAssociations);
+  showInheritance = $state(diagramDefaults.showInheritance);
+  showTestClasses = $state(diagramDefaults.showTestClasses);
   bluePlayApiFile: ProjectFile | null = $state(null);
   readme = $state("");
   projectName = $state("");
@@ -549,11 +558,13 @@ export class ProjectWorkspace {
     }
     if (!this.autosaveWarning) this.autosaveWarningDismissed = "";
   };
-  toggleInheritance = () => {
-    this.showInheritance = !this.showInheritance;
+  resetDiagramSettings = () => {
+    Object.assign(this, diagramDefaults);
   };
-  toggleTestClasses = () => {
-    this.showTestClasses = !this.showTestClasses;
+  setUmlMemberLimit = (value: number) => {
+    this.umlMemberLimit = Number.isFinite(value)
+      ? Math.min(100, Math.max(1, Math.round(value)))
+      : diagramDefaults.umlMemberLimit;
   };
   newFile = (kind: "class" | "functions", name: string) => {
     const source =

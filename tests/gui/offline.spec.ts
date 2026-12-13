@@ -168,6 +168,7 @@ test('GUI-130 GUI-139 offline language, terminal settings and German manual work
   await page.getByRole('button', {name: 'Settings', exact: true}).click();
   await page.getByLabel('Language', {exact: true}).selectOption('de');
   await expect(page.getByRole('dialog', {name: 'Einstellungen', exact: true})).toBeVisible();
+  await page.getByRole('dialog', {name: 'Einstellungen'}).getByRole('button', {name: 'Terminal', exact: true}).click();
   await page.getByLabel('Codepad-Aufrufen', {exact: true}).check();
   await expect(page.locator('.settings-hint code')).toHaveText('print("\\u000C")');
   await page.getByRole('button', {name: 'Schließen', exact: true}).click();
@@ -178,6 +179,7 @@ test('GUI-130 GUI-139 offline language, terminal settings and German manual work
   await expect(page.getByRole('button', {name: 'Kompilieren', exact: true})).toBeVisible();
   await expect(page.getByLabel('Projektname', {exact: true})).toHaveValue('Lokal');
   await page.getByRole('button', {name: 'Einstellungen', exact: true}).click();
+  await page.getByRole('dialog', {name: 'Einstellungen'}).getByRole('button', {name: 'Terminal', exact: true}).click();
   await expect(page.getByLabel('Codepad-Aufrufen', {exact: true})).toBeChecked();
   await page.getByRole('button', {name: 'Schließen', exact: true}).click();
   for (const output of ['alt', 'neu']) {
