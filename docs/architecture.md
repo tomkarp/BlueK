@@ -1,13 +1,83 @@
 # BlueK architecture
 
-Private feedback is a separate presentation/service domain; see
-[feedback](feedback.md). Its controller reads project/diagnostic snapshots through
-narrow capabilities and sends an explicitly reviewed report. GitHub credentials
-belong exclusively to the Node service, never the browser or runtime snapshot.
+**English** · [Deutsch](architecture.de.md)
+
+## Architecture in three minutes
+
+BlueK runs your Kotlin program locally. The interface runs on the browser’s
+main thread. A Web Worker runs the program in a separate thread, so the
+interface can still respond to **Stop** while the program is busy.
+
+### What gets compiled, and when?
+
+**When building BlueK**, developers run `npm run build`. Gradle coordinates
+the Kotlin build. The Kotlin/JS compiler translates the Kotlite interpreter
+and BlueK’s browser integration into JavaScript and links the standard
+library. Webpack packages the result. The remaining build steps package the
+player, offline IDE and hosted Svelte app. They all use the same interpreter.
+The repository includes the built interpreter, so ordinary frontend work
+can start with `npm run dev` after setup.
+
+**When you click Compile**, BlueK replaces the worker and loads your project
+into a fresh interpreter session. Kotlite parses your Kotlin into a tree of
+instructions, checks names and types, and reports diagnostics. Errors block
+execution. With only warnings or no diagnostics, it initializes top-level
+properties in file order. You can now create objects, evaluate expressions
+or start `main` separately. The interpreter executes the tree directly.
+Your browser needs neither Gradle nor a JVM.
+
+### Where does an object live?
+
+Put `class Counter { var count = 0 }` in a project file named `Counter.kt`.
+Enter these lines one at a time in the Codepad.
+
+```kotlin
+val a = Counter()
+val b = a
+b.count = 7
+a.count        // 7
+```
+
+1. The interface sends each command through `LocalRuntimeClient` to the worker.
+   Its `KotliteSession` keeps the interpreter alive between commands.
+2. The interpreter creates one object in worker memory. Both names point to
+   it, so changing the value through `b` also changes what you read through `a`.
+3. The worker sends back a snapshot. The object bench and inspectors display
+   values from that snapshot. To call a method, the interface sends an ID
+   (a *handle*) back to the worker, where the original object lives.
+
+**What survives?** Removing a Codepad variable from the bench hides it.
+The variable still works in the session. Editing project source invalidates
+the session, and Stop or recompilation discards its objects. Saving a project
+preserves files, resources and layout. To recreate an arrangement of objects
+later, [save the state as test code](testing.md#saved-state). The optional server stores
+projects and shared copies. It takes no part in running your Kotlin.
+
+### How the rest fits together
+
+- **Editing** uses a second worker for source analysis. It can offer completions
+  for unfinished code without touching live objects. The class diagram uses
+  metadata from the last successful compile.
+- **Debugging, tests and BluePlay** use the same execution machinery. A
+  breakpoint pauses the interpreter. Tests run Kotlin setup and assertions.
+  The BluePlay engine advances the world in the worker while the interface
+  draws frames, plays sounds and forwards input.
+- **Project storage** is separate from execution. Browser drafts support
+  recovery, desktop windows use Tauri for file access, and the offline IDE
+  bundles its assets locally. An exported HTML program includes a player
+  and the interpreter. Online accounts, sharing and private feedback use
+  optional services.
+
+## Technical reference
 
 Binding development contract; see [AGENTS.md](../AGENTS.md).
 Svelte is the only maintained frontend. Build commands are in
 [DEVELOPMENT.md](../DEVELOPMENT.md).
+
+Private feedback is a separate presentation/service domain; see
+[feedback](feedback.md). Its controller reads project/diagnostic snapshots through
+narrow capabilities and sends an explicitly reviewed report. GitHub credentials
+belong exclusively to the Node service, never the browser or runtime snapshot.
 
 ## Principles
 
@@ -276,6 +346,7 @@ Compile does not automatically execute main.
 | `ready` | A command can start |
 | `running` | A command runs; competing execution requests are rejected |
 | `waitingForInput` | A suspended command waits for a line or EOF |
+| `debugPaused` | Execution is suspended for debugger inspection or stepping |
 | `faulted` | Interpreter/transport fault; Compile or Reset required |
 
 Stop terminates the worker and returns to `uncompiled`. Ordinary Reset
@@ -428,6 +499,10 @@ property refresh; passive snapshots still never execute student formatting.
 Editing a property refreshes every open inspector so a parent object's formatted
 value also reflects changes made through a child's inspector.
 
+Breakpoints and Pause suspend execution before a supported statement.
+The host checks both execution and pause IDs before accepting a resume
+or step request. Compilation, tests and automatic inspection skip breakpoints.
+
 The debugger embeds the same `InspectorFields` presentation as floating object
 inspectors. A pause publishes file-level project values separately from
 current-frame locals, so local shadowing preserves both visible values. These
@@ -476,6 +551,24 @@ when several exist. The chosen file is explicit and validated by the host;
 no remembered selection. Invalidation closes pending choices. Direct codepad
 `main()` retains its session name binding; project actions use explicit files.
 
+## BluePlay and tests
+
+The built-in BluePlay library supplies interpreted World, Actor and Image
+classes before project declarations. The engine handles pixel operations,
+collisions and world membership. On each step `RuntimeHost` schedules the
+world’s `act` followed by the actors still present. The host accounts for
+elapsed work when scheduling the next step. The UI forwards input and
+renders the published stage. See [BluePlay internals](blueplay-internals.md).
+
+`BlueKTesting` discovers tests from parsed annotations and runs setup, tests
+and teardown through the interpreter. The journal records explicit actions
+that can be turned into Kotlin setup code. Loading state recompiles the
+project, creates a test instance, runs setup and binds stored properties
+to the bench. This recreates shared references in a fresh session.
+`TestWorkspace` manages selection and preview. Only confirmed edits for
+the matching file revision reach `ProjectWorkspace`.
+See [test and state implementation](testing-internals.md).
+
 ## Export and offline
 
 `programExport.ts` validates `{ format: "bluek-program", version: 1, mainFile,
@@ -509,7 +602,8 @@ worker. Neither player path initializes browser drafts.
 
 `shareRoutes.ts` reads current server-code routes (`?p=`, `?run=`, `/bluek/`
 and `/run/`) below the configured prefix (and former `/BlueK/` prefix at the
-production root). Full `#bluek`/`#run` payload links and `/load/` are disabled.
+production root). The former `/load/` route is disabled. Only browser test
+fixtures explicitly enable full `#bluek`/`#run` payload links.
 The inf-schule one-shot handoff is an independent trusted import path. Save and
 Share are separate viewport-bounded dialogs
 with fixed dimensions, scrolling content and a persistent footer. Save offers
@@ -532,6 +626,10 @@ size checks and translated service errors. `shareApi.ts` adds publication and
 link-error semantics. The editor and hosted player provide no content-report
 action; technical feedback remains a separate service.
 
+GitHub Pages serves the production frontend at `bluek.online`. The API runs
+separately at `api.bluek.online`. Beta has its own frontend, API and database.
+The IDE can start and run programs even if the API is unavailable.
+
 The Node/SQLite service enforces owner permissions, session invalidation,
 immutable public copies (seven days anonymously, 30 days with a regular account,
 365 days with a trusted account), 1 MiB project and 5 MiB account limits, and
@@ -552,7 +650,7 @@ restore README/default test state through the ordinary owners.
 The offline IDE embeds the same app, formatter, resources and player template.
 Only worker/asset factories change; no alternate execution model. Account and
 publication controls are hidden. Local JSON, BlueJ and HTML exports remain
-available. Old content links can still be read during the transition.
+available.
 
 ## Related contracts and remaining work
 

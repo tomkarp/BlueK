@@ -48,6 +48,7 @@ for a backup or submission; browser storage is not a reliable backup.
 - [BluePlay](docs/blueplay.md): games, images and the supported API.
 - [Terminal formatting](docs/terminal.md).
 - [Kotlin support](docs/kotlin-support.md) and [standard library](docs/kotlin-surface.md).
+- [Architecture](docs/architecture.md) · [Deutsch](docs/architecture.de.md)
 - [Development](DEVELOPMENT.md): local setup, builds and tests.
 
 Use **Report a problem…** in BlueK to tell the developer about bugs or missing
