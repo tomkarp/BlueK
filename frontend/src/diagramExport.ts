@@ -7,11 +7,13 @@ interface Box {
   height: number;
 }
 
+export type CardBackground = "original" | "white" | "transparent";
+
 interface DiagramCard {
   id: string;
   name: string;
   box: Box;
-  svg: string;
+  render: (background: CardBackground) => string;
 }
 
 interface DiagramArrow {
@@ -87,10 +89,15 @@ function umlCard(card: HTMLElement, box: Box, boxFor: (element: Element) => Box,
         parseFloat(getComputedStyle(row).fontSize))).join("")
       + "</g>";
   }).join("");
-  return `<rect ${boxAttrs(box)} fill="${appearance.backgroundColor}" stroke="${border}"/>`
-    + `<clipPath id="${clip}"><rect ${boxAttrs(box)}/></clipPath><g clip-path="url(#${clip})">`
-    + mark + cardTitle(title, boxFor, uncompiled ? appearance.backgroundColor : undefined) + lists
-    + "</g>";
+  const original = appearance.backgroundColor;
+  const originalTitle = mark + cardTitle(title, boxFor, uncompiled ? original : undefined);
+  const plainTitle = uncompiled ? cardTitle(title, boxFor) : originalTitle;
+  return (background: CardBackground) => {
+    const fill = background === "original" ? original : background === "white" ? "white" : "none";
+    return `<rect ${boxAttrs(box)} fill="${fill}" stroke="${border}"/>`
+      + `<clipPath id="${clip}"><rect ${boxAttrs(box)}/></clipPath><g clip-path="url(#${clip})">`
+      + (background === "original" ? originalTitle : plainTitle) + lists + "</g>";
+  };
 }
 
 // Reuse the live geometry and routed paths. Build native SVG so the same
@@ -115,8 +122,8 @@ export function captureDiagram(layer: HTMLElement): DiagramExport | undefined {
       const box = boxFor(card);
       const id = (card.dataset.diagramItem ?? file.dataset.diagramFile)!;
       const name = card.querySelector(".uml-title b")?.textContent?.trim() ?? id;
-      const svg = umlCard(card, box, boxFor, ++index, file.classList.contains("uncompiled"));
-      return { id, name, box, svg };
+      const render = umlCard(card, box, boxFor, ++index, file.classList.contains("uncompiled"));
+      return { id, name, box, render };
     }),
   );
   if (!cards.length) return undefined;
@@ -143,7 +150,8 @@ export function captureDiagram(layer: HTMLElement): DiagramExport | undefined {
   return { cards, arrows };
 }
 
-export function selectDiagram(diagram: DiagramExport, excluded: ReadonlySet<string>, relationships: boolean): DiagramSelection | undefined {
+export function selectDiagram(diagram: DiagramExport, excluded: ReadonlySet<string>, relationships: boolean,
+  cardBackground: CardBackground = "original"): DiagramSelection | undefined {
   const cards = diagram.cards.filter(card => !excluded.has(card.id));
   if (!cards.length) return undefined;
   const included = new Set(cards.map(card => card.id));
@@ -155,7 +163,7 @@ export function selectDiagram(diagram: DiagramExport, excluded: ReadonlySet<stri
   const y = Math.floor(Math.min(...boxes.map(box => box.y))) - 24;
   const right = Math.ceil(Math.max(...boxes.map(box => box.x + box.width))) + 24;
   const bottom = Math.ceil(Math.max(...boxes.map(box => box.y + box.height))) + 24;
-  return { cards: cards.map(card => card.svg).join(""), arrows: arrows.map(arrow => arrow.svg).join(""),
+  return { cards: cards.map(card => card.render(cardBackground)).join(""), arrows: arrows.map(arrow => arrow.svg).join(""),
     bounds: { x, y, width: right - x, height: bottom - y } };
 }
 

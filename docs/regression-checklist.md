@@ -131,6 +131,11 @@ Latest project navigation verification: [2026-10-22 results](#new-open-save-and-
   compared its PNG with the PNG download. All eight UML cases also passed
   in both browsers before the final spacing adjustments. Visually inspected
   the wide dialog in Chromium. Typecheck and i18n checks passed.
+- GUI-171 (2026-12-14): Card backgrounds default to Original. White and
+  Transparent omit uncompiled hatching independently of the canvas setting.
+  Typecheck and i18n passed. The sandbox blocked the local server (EPERM).
+  All three Chromium export tests passed on retry, including SVG fill checks
+  for both overrides. Manual visual acceptance pending.
 - GUI-171: Diagram exports start with a transparent background. The export
   regression checks the unchecked default and opt-in background in SVG.
   Chromium and WebKit passed the updated test.

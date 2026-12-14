@@ -43,6 +43,8 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
   let dialog = await openExport();
   await expect(dialog.getByRole("img", { name: "Diagram export preview" })).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "Include background" })).not.toBeChecked();
+  const cardBackground = dialog.getByRole("combobox", { name: "Card background" });
+  await expect(cardBackground).toHaveValue("original");
   const compact = await save("Save SVG");
   expect(compact.filename).toBe("Diagram example-diagram.svg");
   const cardBounds = [...compact.bytes.toString().matchAll(/<rect ([^>]+) fill="[^"]+" stroke="[^"]+"\/>/g)];
@@ -51,6 +53,15 @@ test("exports the visible diagram as SVG and PNG with a live preview", async ({ 
     expect(compact.bytes.toString()).toContain(`<rect ${bounds} fill="url(#uncompiled)"/>`);
   }
   expect(compact.bytes.toString()).not.toContain('fill="#faf9f4"');
+  for (const mode of ["white", "transparent"]) {
+    await cardBackground.selectOption(mode);
+    const svg = (await save("Save SVG")).bytes.toString();
+    for (const [, bounds] of cardBounds) {
+      expect(svg).toContain(`<rect ${bounds} fill="${mode === "white" ? "white" : "none"}" stroke=`);
+    }
+    expect(svg).not.toContain('fill="url(#uncompiled)"');
+    expect(svg).not.toContain('fill="#faf9f4"');
+  }
   await button("Back").click();
   await expect(page.getByRole("heading", { name: "Export formats" })).toBeVisible();
   await button("Cancel").click();

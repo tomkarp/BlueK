@@ -1,7 +1,7 @@
 <script lang="ts">
   import { useLanguage } from "../i18n/Language.svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { diagramPng, diagramPngSize, diagramSvg, selectDiagram, type DiagramExport } from "../diagramExport";
+  import { diagramPng, diagramPngSize, diagramSvg, selectDiagram, type CardBackground, type DiagramExport } from "../diagramExport";
   import { downloadFile } from "../projectBrowserIO";
   import { focusOnMount } from "../uiActions";
 
@@ -15,11 +15,12 @@
   let format = $state<"svg" | "png">("svg");
   let scale = $state(2);
   let background = $state(false);
+  let cardBackground = $state<CardBackground>("original");
   let relationships = $state(true);
   let exporting = $state(false);
   let status = $state<"savedFailed" | "copyFailed" | "copied">();
   const excluded = new SvelteSet<string>();
-  const selection = $derived(diagram ? selectDiagram(diagram, excluded, relationships) : undefined);
+  const selection = $derived(diagram ? selectDiagram(diagram, excluded, relationships, cardBackground) : undefined);
   const svg = $derived(selection ? diagramSvg(selection, background) : "");
   const size = $derived(selection ? diagramPngSize(selection.bounds, scale) : undefined);
   const preview = $derived.by(() => svg ? new Blob([svg], { type: "image/svg+xml" }) : undefined);
@@ -137,6 +138,14 @@
             <span class="dimensions">{size.width} × {size.height} px</span>
           </label>
         {/if}
+        <label>
+          {t("ui.diagramExport.cardBackground")}
+          <select bind:value={cardBackground}>
+            <option value="original">{t("ui.diagramExport.original")}</option>
+            <option value="white">{t("ui.diagramExport.white")}</option>
+            <option value="transparent">{t("ui.diagramExport.transparent")}</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" bind:checked={background} /> {t("ui.diagramExport.background")}</label>
         <label class="check"><input type="checkbox" bind:checked={relationships} disabled={!diagram.arrows.length} /> {t("ui.diagramExport.relationships")}</label>
       </fieldset>
