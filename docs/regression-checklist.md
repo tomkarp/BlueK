@@ -13,6 +13,23 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Top-row association routing — 2026-12-14
+
+- Chromium and WebKit passed both Image drag cases at y=0 and y=140,
+  including the upper card limit. The WebKit screenshot confirmed the
+  caption beside the arrow. User acceptance pending. TypeScript and all
+  six geometry helpers passed.
+- Initial checks exposed a side approach and unreliable SVG text bounding
+  boxes. The tests now check the caption center. Firefox could not start
+  because it could not find its profile folder.
+
+### Association arrow alignment — 2026-12-14
+
+- The geometry helper reproduced the 4 px World–Image sidestep before
+  the fix. All six geometry tests and TypeScript passed afterwards,
+  including a blocked arrowhead and unchanged inheritance route.
+  Browser and visual acceptance remain pending.
+
 ### Diagram card cursor — 2026-12-13
 
 - GUI-75 verified the clickable cursor at rest and on press, and the

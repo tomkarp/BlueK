@@ -145,13 +145,14 @@ export function measureUmlRelations(layer: HTMLElement, relations: readonly UmlR
   const fontSize = 12 * labelScale;
   const context = document.createElement("canvas").getContext("2d")!;
   context.font = `${fontSize}px monospace`;
+  const topPadding = parseFloat(getComputedStyle(layer.parentElement!).paddingTop);
   return routeDiagramRelationships(relations, bounds, obstacles, label => {
     const metrics = context.measureText(label);
     return {
       width: Math.max(metrics.width, metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight) + 6,
       height: Math.max(fontSize, metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent) + 6,
     };
-  }).map(edge => ({
+  }, topPadding).map(edge => ({
     ...edge,
     zIndex: Math.max(bounds.get(edge.source)!.zIndex, bounds.get(edge.target)!.zIndex),
   }));

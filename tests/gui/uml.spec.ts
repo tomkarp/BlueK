@@ -955,7 +955,7 @@ test("BluePlay separates world, image and background routes and recomputes them 
   await expect.poll(() => geometry(reopened)).toEqual(initial);
 });
 
-test("dragging Image along its row keeps the background arrow on its top edge", async ({ page }) => {
+for (const row of [0, 140]) test(`dragging Image along row ${row} keeps the background arrow on its top edge`, async ({ page }) => {
   const project = {
     format: "bluek-project",
     version: 1,
@@ -965,7 +965,7 @@ test("dragging Image along its row keeps the background arrow on its top edge", 
       { fileName: "Dog.kt", source: "class Dog : Actor()" },
     ],
     cardPositions: {
-      "World.kt": { x: 100, y: 140 }, "Actor.kt": { x: 460, y: 140 }, "Image.kt": { x: 780, y: 140 },
+      "World.kt": { x: 100, y: row }, "Actor.kt": { x: 460, y: row }, "Image.kt": { x: 780, y: row },
       "MyWorld.kt": { x: 100, y: 280 }, "Dog.kt": { x: 460, y: 340 }, "BluePlayFunctions.kt": { x: 100, y: 420 },
     },
   };
@@ -989,7 +989,23 @@ test("dragging Image along its row keeps the background arrow on its top edge", 
     await page.mouse.move(x + delta, y);
     await expect(left).toHaveCSS("left", `${780 + delta}px`);
     // Four points with a downward final segment onto the card's top edge.
-    await expect(path).toHaveAttribute("d", /^M [\d.]+ [\d.]+ L [\d.]+ [\d.]+ L ([\d.]+) [\d.]+ L \1 140$/);
+    await expect(path).toHaveAttribute("d", new RegExp(String.raw`^M [\d.]+ ${row} L [\d.]+ (-?[\d.]+) L ([\d.]+) \1 L \2 ${row}$`));
+    const shelf = Number((await path.getAttribute("d"))!.split(" ")[5]);
+    expect(shelf).toBeGreaterThanOrEqual(-22);
+    expect(shelf).toBeLessThanOrEqual(row - 12);
+    await expect(left).toHaveCSS("top", `${row}px`);
+    if (row === 0) {
+      const caption = page.locator('[data-diagram-source="World"][data-diagram-target="Image"] text');
+      await expect(caption).toHaveText("background");
+      const center = Number(await caption.getAttribute("y"));
+      expect(center).toBeGreaterThanOrEqual(shelf + 6);
+      expect(center).toBeLessThanOrEqual(-6);
+    }
+  }
+  if (row === 0) {
+    await page.mouse.move(x + 60, y - 22);
+    await expect(left).toHaveCSS("left", "840px");
+    await expect(left).toHaveCSS("top", "0px");
   }
   await page.mouse.up();
 });

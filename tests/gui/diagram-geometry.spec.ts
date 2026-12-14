@@ -141,3 +141,22 @@ test("the upper BluePlay association keeps its top approach and caption while Im
     expect(lower.top - upper.top - upper.height).toBeGreaterThanOrEqual(10);
   }
 });
+
+test("World background continues straight down beside the intervening cards", () => {
+  const cards = new Map([
+    ["World", box(100, 0, 200, 84)], ["MyWorld", box(100, 140, 200, 84)],
+    ["Functions", box(100, 280, 200, 84)], ["Image", box(40, 420, 200, 84)],
+  ]);
+  const edges = [relation("MyWorld", "World", "", "generalization"), relation("World", "Image", "background")];
+  const [parent, background] = routeDiagramRelationships(edges, cards, [], measure);
+  expect(parent.points).toEqual([{ x: 200, y: 140 }, { x: 200, y: 84 }]);
+  expect(background.points).toEqual([{ x: 100, y: 71 }, { x: 92, y: 71 }, { x: 92, y: 420 }]);
+  expect(background.arrowhead.left + background.arrowhead.width / 2).toBe(92);
+  expect(overlaps(background.arrowhead, background.labelBounds!)).toBe(false);
+
+  const obstacle = box(82, 412, 6, 8);
+  const [sameParent, detour] = routeDiagramRelationships(edges, cards, [obstacle], measure);
+  expect(sameParent).toEqual(parent);
+  expect(overlaps(detour.arrowhead, obstacle)).toBe(false);
+  expect(detour.points.at(-1)?.x).toBe(96);
+});
