@@ -4091,7 +4091,7 @@ test("GUI-74 Settings sections keep the same size and share diagram options with
   await expect(settings.getByLabel("Terminal font size", { exact: true })).toBeVisible();
   expect(await settings.boundingBox()).toEqual(initialBounds);
   await switchSection("Diagram");
-  await expect(settings.getByRole("region", { name: "Diagram", exact: true }).locator("input, select")).toHaveCount(7);
+  await expect(settings.getByRole("region", { name: "Diagram", exact: true }).locator("input, select")).toHaveCount(8);
   const testClasses = page.getByRole("checkbox", { name: "Show test classes" });
   const zoom = page.getByRole("combobox", { name: "Diagram zoom" });
   await expect(testClasses).toBeChecked();
@@ -4138,6 +4138,7 @@ test("GUI-74 each settings section resets only its own values", async ({ page })
     ["Show functions", true],
     ["Show test classes", true],
     ["Show private elements", false],
+    ["Mark computed properties with /", false],
   ] as const;
   for (const [label, enabled] of diagramDefaults) {
     await checkbox(label).setChecked(!enabled);

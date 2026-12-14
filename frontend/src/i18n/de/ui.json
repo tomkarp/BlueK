@@ -186,6 +186,7 @@
     "showTestClasses": "Testklassen anzeigen",
     "showFunctions": "Funktionen anzeigen",
     "showPrivateElements": "Private Elemente anzeigen",
+    "markDerivedProperties": "Abgeleitete Attribute mit / markieren",
     "zoom": "Diagrammzoom",
     "expandItem": "Vorschau für {0} anzeigen",
     "showFullItem": "Vollständige Ansicht für {0} anzeigen",

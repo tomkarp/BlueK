@@ -51,6 +51,8 @@ Parameterless constructors are omitted.
 In member lists, `+` denotes explicit `public`, `−` denotes `private`,
 and `#` denotes `protected`. Implicit public visibility and `Unit` return
 types are omitted. Use **Show private elements** to include private members.
+Enable **Mark computed properties with /** to prefix properties that have a
+custom getter with `/`, for example `+ /area: Double`. This is off by default.
 Cards with top-level functions are marked `«functions»` when the diagram
 also contains a class card. You can hide them with **Show functions**.
 

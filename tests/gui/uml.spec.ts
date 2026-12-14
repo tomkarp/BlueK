@@ -1009,3 +1009,32 @@ for (const row of [0, 140]) test(`dragging Image along row ${row} keeps the back
   }
   await page.mouse.up();
 });
+
+test("computed properties can be marked independently of stored properties", async ({ page }) => {
+  const project = {
+    format: "bluek-project",
+    version: 1,
+    files: [{
+      fileName: "Square.kt",
+      source: `class Square(val side: Int) {
+        public val area: Int get() = side * side
+        var count: Int = 0
+            set(value) { field = value }
+      }`,
+    }],
+  };
+  await page.goto("/#bluek=p1." + Buffer.from(JSON.stringify(project)).toString("base64url"));
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await button("Compile").click();
+  await button("Expand Square").click();
+  await expect(button("+ area: Int")).toBeVisible();
+  await button("Diagram options").click();
+  const toggle = page.getByRole("checkbox", { name: "Mark computed properties with /" });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect(button("+ /area: Int")).toBeVisible();
+  await expect(button("side: Int")).toBeVisible();
+  await expect(button("count: Int")).toBeVisible();
+  await toggle.uncheck();
+  await expect(button("+ area: Int")).toBeVisible();
+});

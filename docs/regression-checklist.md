@@ -13,6 +13,13 @@ test-results/. Full Kotlin conformance is not implied by any passing suite.
 Latest storage/account/publication verification: [2026-10-25 results](#publication-lifetime-by-authentication--2026-10-25).
 Latest project navigation verification: [2026-10-22 results](#new-open-save-and-share-navigation--2026-10-22).
 
+### Derived properties — 2026-12-14
+
+- Chromium passed the derived property toggle and three GUI-74 tests after
+  updating the stale seven-control assertion to eight. Reset disables the
+  prefix. Constructor and setter-only properties remain unmarked.
+- Typecheck passed. No manual visual acceptance.
+
 ### Top-row association routing — 2026-12-14
 
 - Chromium and WebKit passed both Image drag cases at y=0 and y=140,

@@ -156,6 +156,7 @@ interface ProjectWorkspaceHost {
 const diagramDefaults = {
   showFunctions: true,
   showPrivateElements: false,
+  markDerivedProperties: false,
   umlMemberLimit: 3,
   showAssociations: false,
   showInheritance: true,
@@ -253,6 +254,7 @@ export class ProjectWorkspace {
   inheritanceSelection = $state("");
   showFunctions = $state(diagramDefaults.showFunctions);
   showPrivateElements = $state(diagramDefaults.showPrivateElements);
+  markDerivedProperties = $state(diagramDefaults.markDerivedProperties);
   umlMemberLimit = $state(diagramDefaults.umlMemberLimit);
   applyAutoLayout = (positions: Record<string, CardPosition>) => {
     if (!Object.keys(positions).length) return;

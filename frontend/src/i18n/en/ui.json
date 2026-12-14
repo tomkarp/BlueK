@@ -186,6 +186,7 @@
     "showTestClasses": "Show test classes",
     "showFunctions": "Show functions",
     "showPrivateElements": "Show private elements",
+    "markDerivedProperties": "Mark computed properties with /",
     "zoom": "Diagram zoom",
     "expandItem": "Expand {0}",
     "showFullItem": "Show full view of {0}",

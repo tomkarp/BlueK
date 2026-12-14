@@ -564,6 +564,10 @@
     <input type="checkbox" bind:checked={project.showPrivateElements} />
     <span>{t("ui.diagram.showPrivateElements")}</span>
   </label>
+  <label class:settings-field={inSettings} class:diagram-toggle={inSettings}>
+    <input type="checkbox" bind:checked={project.markDerivedProperties} />
+    <span>{t("ui.diagram.markDerivedProperties")}</span>
+  </label>
   <label class="diagram-limit" class:settings-field={inSettings}>
     <span>{t("ui.diagram.zoom")}</span>
     <select value={ui.diagramZoom} onchange={(event) => ui.setDiagramZoom(Number(event.currentTarget.value))}>
@@ -676,6 +680,7 @@
           bind:this={classDiagram}
           showFunctions={project.showFunctions}
           showPrivateElements={project.showPrivateElements}
+          markDerivedProperties={project.markDerivedProperties}
           umlMemberLimit={project.umlMemberLimit}
           diagramZoom={ui.diagramZoom}
           applyAutoLayout={project.applyAutoLayout}

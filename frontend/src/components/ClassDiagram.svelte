@@ -15,6 +15,7 @@
     showAssociations: boolean;
     showFunctions: boolean;
     showPrivateElements: boolean;
+    markDerivedProperties: boolean;
     umlMemberLimit: number;
     diagramZoom: number;
     applyAutoLayout: (positions: Record<string, CardPosition>) => void;
@@ -53,6 +54,7 @@
     showAssociations,
     showFunctions,
     showPrivateElements,
+    markDerivedProperties,
     umlMemberLimit,
     diagramZoom,
     applyAutoLayout,
@@ -398,7 +400,7 @@
                 {#if !functions || properties.length}
                   <div class="uml-members" style:--uml-visible-rows={umlMemberLimit}>
                     {#each properties as property (property.id)}
-                      {@render member(`${visibilityPrefix(property)}${property.name}: ${property.type.displayName}`, file, property.location)}
+                      {@render member(`${visibilityPrefix(property)}${markDerivedProperties && property.getter ? "/" : ""}${property.name}: ${property.type.displayName}`, file, property.location)}
                     {/each}
                   </div>
                 {/if}
