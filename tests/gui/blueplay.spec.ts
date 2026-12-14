@@ -456,6 +456,28 @@ test('GUI-168 clicking an overlapping terminal or BluePlay world brings that win
   await expect(terminal.locator('.terminal-input-echo')).toHaveText('BluePlay');
 });
 
+test('GUI-168 Act output keeps the world above the editor', async ({ page }) => {
+  const payload = { format: 'bluek-project', version: 1, library: { id: 'blueplay', version: 1 }, files: [
+    { fileName: 'Arena.kt', kind: 'class', source: 'class Arena : World(900, 500, 1) { override fun act() { println("Act output") } }' },
+  ] };
+  await page.goto('/#bluek=p1.' + Buffer.from(JSON.stringify(payload)).toString('base64url'));
+  await page.locator('.classcard[aria-label="Arena"]').dblclick();
+  await expect(page.locator('.editor-modal')).toBeVisible();
+  const input = page.getByLabel('Codepad input');
+  await input.fill('Arena().show()');
+  await input.press('Enter');
+  const stage = page.locator('.stage-window');
+  await stage.getByRole('button', { name: 'Act once' }).click();
+  await expect(page.locator('.terminal-output pre')).toContainText('Act output');
+  const order = () => page.evaluate(() =>
+    ['editor-modal', 'stage-window', 'terminal-modal']
+      .map(name => ({ name, layer: Number(getComputedStyle(document.querySelector('.' + name)!).zIndex) }))
+      .sort((a, b) => b.layer - a.layer).map(item => item.name));
+  await expect.poll(order).toEqual(['terminal-modal', 'stage-window', 'editor-modal']);
+  await stage.locator('.stage-window-chrome').click({ position: { x: 20, y: 12 } });
+  await expect.poll(order).toEqual(['stage-window', 'terminal-modal', 'editor-modal']);
+});
+
 test('GUI-82 inherited BluePlay methods are visible without scrolling the context menu', async ({ page }) => {
   const stage = await loadBluePlay(page);
   await stage.getByRole('button', { name: 'Close BluePlay world' }).click();

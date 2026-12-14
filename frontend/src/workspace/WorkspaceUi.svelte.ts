@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import type { ActiveWindow } from "../uiTypes";
 
 export type TerminalClearTrigger = "interactive" | "codepad" | "main";
@@ -44,7 +45,27 @@ export class WorkspaceUi {
   dialogError = $state("");
   selectedObjectId = $state("");
   viewportWidth = $state(1280);
-  activeWindow: ActiveWindow = $state(null);
+  private active: ActiveWindow = $state(null);
+  private windowOrder = $state.raw<NonNullable<ActiveWindow>[]>([
+    "world", "editor", "terminal", "inspector",
+  ]);
+
+  get activeWindow(): ActiveWindow {
+    return this.active;
+  }
+
+  set activeWindow(next: ActiveWindow) {
+    this.active = next;
+    if (!next) return;
+    const order = untrack(() => this.windowOrder);
+    if (order.at(-1) !== next)
+      this.windowOrder = [...order.filter((item) => item !== next), next];
+  }
+
+  windowLayer(name: NonNullable<ActiveWindow>) {
+    return 20 + this.windowOrder.indexOf(name);
+  }
+
   status = $state("Ready");
   error = $state("");
   paneSplit = $state(66);

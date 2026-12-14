@@ -595,13 +595,17 @@
   lang={language.locale}
   class:dark={ui.darkMode}
   class="bluek svelte-preview"
+  style:--world-layer={ui.windowLayer("world")}
+  style:--editor-layer={ui.windowLayer("editor")}
+  style:--terminal-layer={ui.windowLayer("terminal")}
+  style:--inspector-layer={ui.windowLayer("inspector")}
   style={`--editor-font-size:${ui.editorFontSize}px;--terminal-font-size:${ui.terminalFontSize}px;--terminal-split-width:${terminal.terminalSplitWidth}px;--bluek-stage-height:${play.stageHeight}px;--bluek-stage-window-width:${play.stageWindowWidth}px;${play.stagePosition ? `--bluek-stage-left:${play.stagePosition.left}px;--bluek-stage-top:${play.stagePosition.top}px;` : ""}`}
 >
   <BluePlayWindow
     stage={play.stage}
     stageWindowOpen={play.stageWindowOpen}
     active={ui.activeWindow === "world" && !play.debugEditorInFront}
-    raiseWorld={play.raiseWorld}
+    raiseWorld={play.raiseWorldByPointer}
     bind:stageMaximized={play.stageMaximized}
     bind:stageCanvas={play.stageCanvas}
     bind:speed={play.speed}

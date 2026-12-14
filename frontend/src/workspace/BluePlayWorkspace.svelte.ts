@@ -246,6 +246,15 @@ export class BluePlayWorkspace {
     this.debugShowCount = frame.showCount;
     this.debugEditorInFront = true;
   };
+  // A continuous stream of prints must not cover Pause between pointer clicks.
+  private raisedDuringRun = false;
+  raiseWorldByPointer = () => {
+    this.raisedDuringRun = this.stageRunning;
+    this.raiseWorld();
+  };
+  get keepWorldInFront() {
+    return this.raisedDuringRun && this.stageRunning && this.host.ui().activeWindow === "world";
+  }
   raiseWorld = () => {
     this.host.ui().activeWindow = "world";
     this.debugEditorInFront = false;
@@ -285,7 +294,10 @@ export class BluePlayWorkspace {
     // A running world stays visible, so that it can always be paused, also when
     // start() runs it from the codepad after the window was closed.
     $effect(() => {
-      if (!this.stageRunning) return;
+      if (!this.stageRunning) {
+        this.raisedDuringRun = false;
+        return;
+      }
       untrack(() => {
         if (!this.stage) return;
         const reopening = !this.stageWindowOpen;

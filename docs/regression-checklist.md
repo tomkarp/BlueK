@@ -1049,7 +1049,7 @@ below. No universal performance guarantee is implied.
 | GUI-71 | Dark-mode presentation across editors/windows/dialogs | Recorded browser pass |
 | GUI-72 | Toolbar adapts to its available width | Recorded browser pass |
 | GUI-73 | Terminal splitter below the active BluePlay window | Passed in Chromium and WebKit, 2026-12-07 |
-| GUI-168 | Clicking the exposed part of an overlapping terminal or BluePlay world raises that window. Output and input requests raise the terminal and focus the transcript or input. | Passed in Chromium and WebKit, 2026-12-14. User visual acceptance pending. |
+| GUI-168 | Clicking the exposed part of an overlapping terminal or BluePlay world raises that window. Output and input requests raise the terminal and focus the transcript or input. Raising one window preserves the relative order of the others. | Passed in Chromium and WebKit, 2026-12-14. User visual acceptance pending. |
 | GUI-74 | Inheritance mode prompts for subclass then superclass | Recorded browser pass |
 | GUI-74 | Settings sections, stable dialog size, shared diagram options and section resets | Chromium browser pass, 2026-12-13; see dated results above |
 | GUI-75 | Diagram drag snaps to a 20 px grid | Recorded browser pass |
@@ -1410,6 +1410,15 @@ checks passed; typecheck reported zero errors/warnings. Both language manuals
 were updated; the rebuilt offline language/manual browser case passed (1/1).
 Built-in-browser German light/dark screenshots confirmed the
 aligned arrows and pencil placement, custom object text and scalar navigation.
+
+### Window stacking — 2026-12-14
+
+GUI-168 now checks Act output above the world above the editor, then a click
+raising only the world. DBG-19 initially failed in Chromium when repeated
+prints covered Pause. It now checks another print after raising the running
+world. GUI-30/73/83/94/168 and DBG-14/15/16/19 passed in Chromium and WebKit,
+including reruns after intermittent debugger timeouts (Chromium DBG-16,
+WebKit DBG-14/15/19). Typecheck passed. User visual acceptance pending.
 
 ### Terminal focus with BluePlay — 2026-12-14
 

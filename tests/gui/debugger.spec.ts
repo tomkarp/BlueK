@@ -812,8 +812,12 @@ test('DBG-19 finishing a debugged tick resumes Run while Act once stays paused',
   await expect(debug).toHaveCount(0);
   await expect(stage).toHaveAttribute('data-simulation', 'running');
   await expect(page.locator('.terminal-output pre')).toContainText('tick 2');
-  // This callback only prints: no drawing has returned the world to the front.
+  // Further prints must leave Pause accessible after the user raises the world.
   await stage.getByText('BluePlay – World', { exact: true }).click();
+  const transcript = page.locator('.terminal-output pre');
+  const before = await transcript.textContent();
+  await expect.poll(() => transcript.textContent()).not.toBe(before);
+  await expect(stage).toHaveClass(/window-active/);
   await stage.getByRole('button', { name: 'Pause BluePlay world', exact: true }).click();
   await expect(stage).toHaveAttribute('data-simulation', 'paused');
   await page.getByRole('button', { name: 'Hide terminal', exact: true }).click();

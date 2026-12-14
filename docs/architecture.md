@@ -119,7 +119,7 @@ only the tools are compiled at build time.
 | `TestWorkspace.svelte.ts` | Test selection, recording controls, dialog drafts and confirmed source transfer |
 | `BluePlayWorkspace.svelte.ts` | World window, canvas/input/audio presentation |
 | `TerminalWorkspace.svelte.ts` | Terminal output/window presentation |
-| `WorkspaceUi.svelte.ts` | Shared focus, status, settings and pane sizes |
+| `WorkspaceUi.svelte.ts` | Shared focus, window stacking order, status, settings and pane sizes |
 | `CloudWorkspace.svelte.ts` | Optional accounts/private-project UI, owner/revision association and bounded service requests |
 | `FeedbackWorkspace.svelte.ts` | In-memory report draft, captured project/diagnostic context, opt-in attachments and private-service receipts |
 

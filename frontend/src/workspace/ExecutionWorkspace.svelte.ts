@@ -26,7 +26,7 @@ import type { TerminalWorkspace } from "./TerminalWorkspace.svelte";
 interface ExecutionWorkspaceHost {
   play: () => Pick<
     BluePlayWorkspace,
-    "clearWorld" | "allowWorld" | "acceptFrame" | "playEffect" | "revealDebugEditor"
+    "clearWorld" | "allowWorld" | "acceptFrame" | "playEffect" | "revealDebugEditor" | "keepWorldInFront"
   >;
   objects: () => Pick<
     ObjectWorkspace,
@@ -470,7 +470,8 @@ export class ExecutionWorkspace {
         this.host.terminal().focusTerminalWindow();
     });
     const output = this.client.onResponse((value) => {
-      if (value.output) this.host.terminal().appendOutput(value.output);
+      if (value.output)
+        this.host.terminal().appendOutput(value.output, this.host.play().keepWorldInFront);
       value.effects?.forEach(this.host.play().playEffect);
     });
     const stage = this.client.stageStream(this.host.play().acceptFrame);

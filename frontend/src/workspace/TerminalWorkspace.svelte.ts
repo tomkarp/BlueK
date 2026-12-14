@@ -113,8 +113,9 @@ export class TerminalWorkspace {
    * can be laid out. Output reaches the terminal at most once per display
    * frame, with the same result as appending every chunk.
    */
-  appendOutput = (output: string) => {
-    this.focusTerminalWindow();
+  appendOutput = (output: string, keepWorldInFront = false) => {
+    if (keepWorldInFront) this.terminalOpen = true;
+    else this.focusTerminalWindow();
     this.pendingOutput = combineTerminalOutput(this.pendingOutput, output);
     this.outputFrame ||= requestAnimationFrame(this.flushOutput);
   };
