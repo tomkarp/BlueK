@@ -1049,7 +1049,7 @@ below. No universal performance guarantee is implied.
 | GUI-71 | Dark-mode presentation across editors/windows/dialogs | Recorded browser pass |
 | GUI-72 | Toolbar adapts to its available width | Recorded browser pass |
 | GUI-73 | Terminal splitter below the active BluePlay window | Passed in Chromium and WebKit, 2026-12-07 |
-| GUI-168 | Clicking the exposed part of an overlapping terminal or BluePlay world raises that window. Program output leaves an active world in front. | Passed in Chromium and WebKit, 2026-12-07. User visual acceptance pending. |
+| GUI-168 | Clicking the exposed part of an overlapping terminal or BluePlay world raises that window. Output and input requests raise the terminal and focus the transcript or input. | Passed in Chromium and WebKit, 2026-12-14. User visual acceptance pending. |
 | GUI-74 | Inheritance mode prompts for subclass then superclass | Recorded browser pass |
 | GUI-74 | Settings sections, stable dialog size, shared diagram options and section resets | Chromium browser pass, 2026-12-13; see dated results above |
 | GUI-75 | Diagram drag snaps to a 20 px grid | Recorded browser pass |
@@ -1411,10 +1411,17 @@ were updated; the rebuilt offline language/manual browser case passed (1/1).
 Built-in-browser German light/dark screenshots confirmed the
 aligned arrows and pencil placement, custom object text and scalar navigation.
 
+### Terminal focus with BluePlay — 2026-12-14
+
+GUI-73 and GUI-168 passed in Chromium and WebKit. GUI-168 initially caught
+Codepad reclaiming focus in WebKit. A later test click hit a covered input,
+so the test now raises the terminal by clicking its exposed area first.
+Firefox failed to launch. Typecheck passed.
+
 ### BluePlay window activation (feedback #47) — 2026-12-07
 
 GUI-168 passed in Chromium and WebKit using pointer clicks and browser hit
-testing at a point shared by the world and terminal. Program output leaves an
+testing at a point shared by the world and terminal. At that time, output left the
 active world in front. GUI-73, GUI-153 and DBG-14/15 also passed in both engines.
 DBG-16 and DBG-19 passed in both engines after the tests activated the world
 before using covered controls. DBG-20 passed a serial rerun in both engines

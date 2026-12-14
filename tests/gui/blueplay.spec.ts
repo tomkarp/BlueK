@@ -430,10 +430,30 @@ test('GUI-168 clicking an overlapping terminal or BluePlay world brings that win
   await expect(canvas).toBeFocused();
 
   const input = page.getByLabel('Codepad input');
-  await input.fill('println("World output")');
+  const transcript = terminal.locator('.terminal-output pre');
+  for (const command of ['print', 'println']) {
+    await input.fill(`${command}("Output from ${command}")`);
+    await input.press('Enter');
+    await expect(transcript).toContainText(`Output from ${command}`);
+    await expect.poll(frontWindow).toBe('terminal');
+    await expect(transcript).toBeFocused();
+    await canvas.click({ position: { x: 20, y: 20 } });
+    await expect.poll(frontWindow).toBe('world');
+  }
+
+  await input.fill('readln()');
   await input.press('Enter');
-  await expect(terminal.locator('.terminal-output pre')).toContainText('World output');
+  await expect.poll(frontWindow).toBe('terminal');
+  await expect(terminal.locator('input')).toBeFocused();
+  await canvas.click({ position: { x: 20, y: 20 } });
   await expect.poll(frontWindow).toBe('world');
+  await expect(canvas).toBeFocused();
+  await page.mouse.click(terminalBox.x + terminalBox.width - 30, overlapY);
+  await terminal.locator('input').click({ position: { x: 2, y: 2 } });
+  await expect.poll(frontWindow).toBe('terminal');
+  await page.keyboard.type('BluePlay');
+  await page.keyboard.press('Enter');
+  await expect(terminal.locator('.terminal-input-echo')).toHaveText('BluePlay');
 });
 
 test('GUI-82 inherited BluePlay methods are visible without scrolling the context menu', async ({ page }) => {

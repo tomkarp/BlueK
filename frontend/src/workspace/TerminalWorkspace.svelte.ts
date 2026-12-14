@@ -36,8 +36,14 @@ export class TerminalWorkspace {
     });
   };
   focusTerminalWindow = () => {
+    const fromWorld = this.host.ui().activeWindow === "world";
     this.terminalOpen = true;
     this.host.ui().activeWindow = "terminal";
+    if (fromWorld)
+      tick().then(() => {
+        if (this.host.ui().activeWindow === "terminal" && !this.host.session().inputReady)
+          document.querySelector<HTMLElement>(".terminal-output pre")?.focus({ preventScroll: true });
+      });
   };
   clearTerminal = () => {
     this.pendingOutput = "";
@@ -108,9 +114,7 @@ export class TerminalWorkspace {
    * frame, with the same result as appending every chunk.
    */
   appendOutput = (output: string) => {
-    // Keep an active world and its simulation controls in reach while it prints.
-    if (this.host.ui().activeWindow === "world") this.terminalOpen = true;
-    else this.focusTerminalWindow();
+    this.focusTerminalWindow();
     this.pendingOutput = combineTerminalOutput(this.pendingOutput, output);
     this.outputFrame ||= requestAnimationFrame(this.flushOutput);
   };
@@ -124,7 +128,10 @@ export class TerminalWorkspace {
   connect = () => {
     $effect(() => {
       if (this.terminalOpen && this.host.session().inputReady)
-        window.setTimeout(() => this.inputElement?.focus(), 0);
+        window.setTimeout(() => {
+          if (this.host.ui().activeWindow === "terminal")
+            this.inputElement?.focus();
+        }, 0);
     });
   };
 }

@@ -345,7 +345,11 @@ export class ExecutionWorkspace {
     await tick();
     const historyElement = document.querySelector(".codepad-history");
     if (historyElement) historyElement.scrollTop = historyElement.scrollHeight;
-    if (this.codepadOpen && !this.inputReady)
+    if (
+      this.codepadOpen &&
+      !this.inputReady &&
+      !document.activeElement?.closest(".terminal-output")
+    )
       document.querySelector<HTMLTextAreaElement>(".codepad textarea")?.focus();
   };
   submitCodepad = (event: KeyboardEvent) => {
